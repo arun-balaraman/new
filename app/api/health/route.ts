@@ -1,0 +1,38 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+export const dynamic = "force-dynamic";
+
+const REQUIRED = [
+  "NEXT_PUBLIC_SITE_URL", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY",
+  "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_SUBSCRIPTION_PRICE_ID", "MESHY_API_KEY",
+];
+
+/**
+ * Setup check for the site owner. Shows only yes/no for each setup step, never any values.
+ */
+export async function GET() {
+  const env = Object.fromEntries(REQUIRED.map((k) => [k, Boolean(process.env[k])]));
+  const optional = { DESIGNER_API_KEY: (process.env.DESIGNER_API_KEY ?? "").length >= 24 };
+
+  const database: Record<string, string> = {};
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    database.status = "skipped: Supabase variables missing";
+  } else {
+    try {
+      const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+      const check = async (table: string) => {
+        const { error } = await db.from(table).select("*", { head: true, count: "exact" }).limit(1);
+        return error ? `missing (${error.code ?? "error"})` : "ok";
+      };
+      database["schema.sql"] = await check("profiles");
+      database["002_ideas_and_daily_models.sql"] = await check("design_requests") === "ok" && await check("daily_models") === "ok" ? "ok" : "not run yet";
+    } catch {
+      database.status = "could not connect: check NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY";
+    }
+  }
+
+  const ok = Object.values(env).every(Boolean) && Object.values(database).every((v) => v === "ok");
+  return NextResponse.json({ ok, env, optional, database }, { headers: { "Cache-Control": "no-store" } });
+}

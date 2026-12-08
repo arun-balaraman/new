@@ -12,14 +12,23 @@ function dayLabel(iso: string) {
 }
 
 export default async function Home() {
-  const db = adminClient();
-  const { data } = await db.from("daily_models")
-    .select("id,title,description,made_on,preview_path,product_id")
-    .eq("published", true).order("made_on", { ascending: false }).order("created_at", { ascending: false }).limit(120);
-  const models = (data ?? []) as DailyModel[];
+  // The gallery must never take the home page down: if Supabase isn't configured yet or the
+  // 002 database update hasn't been run, show the empty state instead of an error.
+  let models: DailyModel[] = [];
+  let img = (p: string) => p;
+  try {
+    const db = adminClient();
+    const { data, error } = await db.from("daily_models")
+      .select("id,title,description,made_on,preview_path,product_id")
+      .eq("published", true).order("made_on", { ascending: false }).order("created_at", { ascending: false }).limit(120);
+    if (error) console.error("daily_models", error.message);
+    models = (data ?? []) as DailyModel[];
+    img = (p: string) => db.storage.from("previews").getPublicUrl(p).data.publicUrl;
+  } catch (e) {
+    console.error("home gallery", (e as Error).message);
+  }
   const days = new Map<string, DailyModel[]>();
   models.forEach((m) => days.set(m.made_on, [...(days.get(m.made_on) ?? []), m]));
-  const img = (p: string) => db.storage.from("previews").getPublicUrl(p).data.publicUrl;
 
   return (
     <div className="wrap">

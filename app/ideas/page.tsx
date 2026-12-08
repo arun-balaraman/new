@@ -23,7 +23,7 @@ export default async function IdeasPage() {
 
   const quota = await getQuota(user.id);
   // RLS: these queries only ever return the user's own rows.
-  const { data } = await (await userClient()).from("design_requests")
+  const { data, error } = await (await userClient()).from("design_requests")
     .select("id,title,latest_prompt,revision_count,designer_status,designer_note,updated_at,generations(id,revision,prompt,status,created_at)")
     .order("updated_at", { ascending: false }).limit(50);
   const requests = ((data ?? []) as DesignRequest[]).map((r) => ({
@@ -38,6 +38,7 @@ export default async function IdeasPage() {
         {!quota.sub && <Link href="/pricing" className="btn ghost sm">Go unlimited for $5 AUD/month</Link>}
       </div>
       {!quota.sub && <div className="meter"><i style={{ width: `${Math.min(100, (quota.used / quota.limit) * 100)}%` }} /></div>}
+      {error && <div className="alert warn small">Ideas aren&apos;t switched on yet. The site owner needs to run the latest database update.</div>}
       <Ideas initial={requests} outOfFree={!quota.sub && quota.left === 0} />
     </div>
   );

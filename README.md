@@ -74,6 +74,9 @@ curl -X PATCH https://YOUR-SITE/api/designer/requests/<id> -H "Authorization: Be
 
 **Instant push (optional).** Set `DESIGNER_WEBHOOK_URL` and every new idea or change is POSTed there as JSON (`type`, `request_id`, `revision`, `customer_id`, `prompt`, `generation_id`, `created_at`), with header `X-Filamint-Signature: sha256=<HMAC-SHA256 of the body using DESIGNER_API_KEY>`. If a push fails, the pull endpoint above still has everything.
 
+### Something not working?
+Open `https://YOUR-SITE/api/health`. It shows, as yes/no only, which environment variables are set and which database files have been run. In Vercel, check that each variable is ticked for **Preview** as well as **Production**, or preview links will show "Internal Server Error". After changing variables, redeploy.
+
 ### 7. Go live
 Test three free ideas (the fourth should ask you to upgrade), a change to an idea, a subscription and a store purchase with card `4242 4242 4242 4242`. Then switch Stripe to Live mode, create the live price and webhook, and replace the three Stripe variables in Vercel.
 
