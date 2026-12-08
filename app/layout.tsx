@@ -4,8 +4,8 @@ import type { Metadata } from "next";
 import { getUser, getProfile } from "@/lib/supabase-server";
 
 export const metadata: Metadata = {
-  title: "Filamint: turn photos and ideas into 3D-printable models",
-  description: "Generate print-ready 3D models from a photo or a sentence, and buy curated print files for $2 AUD.",
+  title: "Filamint: new 3D models every day, and your ideas designed for print",
+  description: "See the 3D models we design every day, describe your own idea to get a print-ready design, and buy print files for $2 AUD.",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -16,7 +16,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <header className="nav"><div className="wrap">
           <Link href="/" className="logo">fila<span>mint</span></Link>
-          <Link href="/create" className="link">Create</Link>
+          <Link href="/ideas" className="link">Your ideas</Link>
+          <Link href="/create" className="link hide-sm">Photo to 3D</Link>
           <Link href="/store" className="link">Store</Link>
           <Link href="/pricing" className="link hide-sm">Pricing</Link>
           {profile?.is_admin && <Link href="/admin" className="link">Admin</Link>}

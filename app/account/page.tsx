@@ -18,7 +18,7 @@ export default async function Account() {
       <h1>Your account</h1>
       <div className="card">
         <p><strong>{user.email}</strong></p>
-        <p>Plan: {sub ? <span className="badge ok">Maker · renews {profile?.current_period_end ? new Date(profile.current_period_end).toLocaleDateString("en-AU") : ""}</span> : <span className="badge">Free</span>}
+        <p>Plan: {sub ? <span className="badge ok">Unlimited · renews {profile?.current_period_end ? new Date(profile.current_period_end).toLocaleDateString("en-AU") : ""}</span> : <span className="badge">Free</span>}
           {profile?.subscription_status === "past_due" && <span className="badge bad" style={{ marginLeft: 8 }}>Payment failed</span>}</p>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           {sub || profile?.stripe_customer_id ? <PayButton className="btn ghost" endpoint="/api/billing-portal" label="Manage billing" /> : null}

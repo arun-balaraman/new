@@ -14,7 +14,15 @@ export const serverEnv = {
   get stripeSubscriptionPriceId() { return required("STRIPE_SUBSCRIPTION_PRICE_ID"); },
   get meshyApiKey() { return required("MESHY_API_KEY"); },
   get siteUrl() { return required("NEXT_PUBLIC_SITE_URL").replace(/\/$/, ""); },
+  /** Shared secret the 3D model designer project uses to call /api/designer/*. Optional. */
+  get designerApiKey() { return process.env.DESIGNER_API_KEY ?? ""; },
+  /** Optional URL that receives every new idea and change as a signed POST. */
+  get designerWebhookUrl() { return process.env.DESIGNER_WEBHOOK_URL ?? ""; },
 };
 
-export const FREE_MODELS = 3;
-export const SUBSCRIBER_MONTHLY_MODELS = Number(process.env.SUBSCRIBER_MONTHLY_MODELS ?? 30);
+/** Free accounts get this many changes (new ideas, edits or photo models) per day. */
+export const FREE_CHANGES_PER_DAY = 3;
+/** Subscriber fair-use cap per 30 days. 0 or unset = unlimited. */
+export const SUBSCRIBER_MONTHLY_MODELS = Math.max(0, Number(process.env.SUBSCRIBER_MONTHLY_MODELS ?? 0) || 0);
+/** "Today" for the free limit resets at midnight in this time zone. */
+export const QUOTA_TIMEZONE = process.env.QUOTA_TIMEZONE || "Australia/Sydney";
