@@ -1,39 +1,68 @@
 import Link from "next/link";
+import { adminClient } from "@/lib/supabase-server";
+import { FREE_CHANGES_PER_DAY } from "@/lib/env";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+type DailyModel = { id: string; title: string; description: string | null; made_on: string; preview_path: string; product_id: string | null };
+
+function dayLabel(iso: string) {
+  const d = new Date(iso + "T00:00:00");
+  return d.toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" });
+}
+
+export default async function Home() {
+  // The gallery must never take the home page down: if Supabase isn't configured yet or the
+  // 002 database update hasn't been run, show the empty state instead of an error.
+  let models: DailyModel[] = [];
+  let img = (p: string) => p;
+  try {
+    const db = adminClient();
+    const { data, error } = await db.from("daily_models")
+      .select("id,title,description,made_on,preview_path,product_id")
+      .eq("published", true).order("made_on", { ascending: false }).order("created_at", { ascending: false }).limit(120);
+    if (error) console.error("daily_models", error.message);
+    models = (data ?? []) as DailyModel[];
+    img = (p: string) => db.storage.from("previews").getPublicUrl(p).data.publicUrl;
+  } catch (e) {
+    console.error("home gallery", (e as Error).message);
+  }
+  const days = new Map<string, DailyModel[]>();
+  models.forEach((m) => days.set(m.made_on, [...(days.get(m.made_on) ?? []), m]));
+
   return (
     <div className="wrap">
-      <section className="hero">
-        <span className="badge ok">3 free models when you sign up</span>
-        <h1 style={{ marginTop: 18 }}>From photo to <em>print-ready 3D</em><br />in about two minutes.</h1>
-        <p>Upload a picture or describe an object. Filamint builds a clean, watertight mesh you can drop straight into your slicer.</p>
+      <section className="hero" style={{ padding: "60px 0 30px" }}>
+        <h1>Fresh <em>3D models</em>, designed every day.</h1>
+        <p>Everything our designers made recently. Like something? Grab the print file. Have your own idea? Describe it and we&apos;ll design it.</p>
         <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-          <Link href="/create" className="btn">Create a model free</Link>
+          <Link href="/ideas" className="btn">Turn your idea into a design</Link>
           <Link href="/store" className="btn ghost">Browse print files</Link>
         </div>
+        <p className="muted small" style={{ marginTop: 14 }}>{FREE_CHANGES_PER_DAY} free designs or changes every day · unlimited for $5 AUD/month</p>
       </section>
 
-      <section className="section">
-        <h2>How it works</h2>
-        <div className="grid steps">
-          {[
-            ["Add a photo or prompt", "A clear photo of one object works best. Or just type what you want, like “a low-poly fox phone stand”."],
-            ["AI builds the mesh", "We generate a remeshed, printable model. You can leave the page and come back."],
-            ["Download and print", "Grab the STL and slice it in Cura, PrusaSlicer, Bambu Studio or Orca."],
-          ].map(([t, d], i) => (
-            <div className="card" key={t}><div className="num">{i + 1}</div><h3>{t}</h3><p className="muted">{d}</p></div>
-          ))}
-        </div>
-      </section>
+      {!models.length && (
+        <section className="section"><div className="card" style={{ textAlign: "center" }}>
+          <p className="muted">Today&apos;s models are on their way. Check back soon, or <Link href="/ideas">describe your own idea</Link>.</p>
+        </div></section>
+      )}
 
-      <section className="section">
-        <h2>Simple pricing</h2>
-        <div className="grid">
-          <div className="card"><h3>Free</h3><div className="price">$0</div><p className="muted">3 AI models, yours to keep and print.</p></div>
-          <div className="card" style={{ borderColor: "var(--mint)" }}><h3>Maker</h3><div className="price">$2 <small>AUD / month</small></div><p className="muted">Keep creating after your free models. Cancel any time.</p><Link className="btn" href="/pricing">Subscribe</Link></div>
-          <div className="card"><h3>Store files</h3><div className="price">$2 <small>AUD each</small></div><p className="muted">Hand-tested print files. Buy once, download any time.</p><Link className="btn ghost" href="/store">Open store</Link></div>
-        </div>
-      </section>
+      {[...days.entries()].map(([day, list]) => (
+        <section className="section" key={day} style={{ paddingTop: 20, paddingBottom: 20 }}>
+          <h2 style={{ fontSize: 22 }}>{dayLabel(day)} <span className="muted small" style={{ fontWeight: 500 }}>· {list.length} model{list.length === 1 ? "" : "s"}</span></h2>
+          <div className="grid">
+            {list.map((m) => (
+              <div className="card product" key={m.id}>
+                <img src={img(m.preview_path)} alt={m.title} loading="lazy" />
+                <h3>{m.title}</h3>
+                {m.description && <p className="muted small">{m.description}</p>}
+                {m.product_id && <Link className="btn sm" href="/store">Get the print file</Link>}
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }

@@ -1,9 +1,11 @@
 # Filamint
 
-Turn a photo or a sentence into a print-ready 3D model, and sell curated print files.
+Show the 3D models you design every day, turn customers' ideas into print-ready designs, and sell curated print files.
 
+- **Home page:** a gallery of the models the 3D model designer project makes each day, grouped by day
+- **Your ideas (`/ideas`):** customers describe an idea in a text box and get a generated design. Each idea is saved as its own request with every version kept, so they can come back and change it. Every new idea and change is passed to the 3D model designer project.
 - Sign in with Google or an emailed link (Supabase Auth)
-- 3 free AI models per account, then **$2 AUD/month** (Stripe subscription, fair-use cap 30/month)
+- **3 free designs or changes per user per day** (resets at midnight Sydney time), then **$5 AUD/month for unlimited** (Stripe subscription)
 - Store: downloadable print files at **$2 AUD each** (Stripe Checkout), uploaded by you on `/admin`
 - Hosting: Vercel Hobby (free) + Supabase Free + Stripe (no monthly fee, per-transaction fees only) + Meshy AI (generation credits)
 
@@ -11,7 +13,7 @@ Turn a photo or a sentence into a print-ready 3D model, and sell curated print f
 
 ### 1. Supabase (database, sign-in, file storage)
 1. Create a free project at https://supabase.com (region: Sydney).
-2. SQL Editor → New query → paste all of `supabase/schema.sql` → Run.
+2. SQL Editor → New query → paste all of `supabase/schema.sql` → Run. Then do the same with `supabase/002_ideas_and_daily_models.sql`. (Already set up? Just run the 002 file.)
 3. Project Settings → API: copy the **Project URL**, the **anon public** key and the **service_role** key.
 4. Authentication → URL Configuration: set Site URL to your Vercel URL and add `https://YOUR-SITE/auth/callback` to Redirect URLs.
 5. (Optional) Authentication → Providers → Google: enable it with a Google OAuth client. Email links work without this.
@@ -19,7 +21,7 @@ Turn a photo or a sentence into a print-ready 3D model, and sell curated print f
 
 ### 2. Stripe (payments)
 1. Create an account at https://stripe.com with Australia as the country. Stay in **Test mode** until everything works.
-2. Product catalogue → Add product "Filamint Maker", recurring price **2.00 AUD monthly**. Copy the price ID (`price_...`).
+2. Product catalogue → Add product "Filamint Unlimited", recurring price **5.00 AUD monthly**. Copy the price ID (`price_...`). (If you already made the old 2 AUD price, add a new 5 AUD price and put its ID in `STRIPE_SUBSCRIPTION_PRICE_ID`. Stripe prices can't be edited.)
 3. Developers → API keys: copy the **Secret key** (`sk_...`).
 4. Developers → Webhooks → Add endpoint `https://YOUR-SITE/api/stripe/webhook` with events:
    `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
@@ -28,7 +30,7 @@ Turn a photo or a sentence into a print-ready 3D model, and sell curated print f
 5. Settings → Billing → Customer portal: turn it on (lets customers cancel themselves).
 
 ### 3. Meshy (the AI that makes the 3D models)
-Create an account at https://www.meshy.ai, then API → create a key. Generation uses Meshy credits, which is why subscribers have a monthly fair-use cap (`SUBSCRIBER_MONTHLY_MODELS`).
+Create an account at https://www.meshy.ai, then API → create a key. Every design or change uses Meshy credits. Subscribers are unlimited by default; if costs get too high, set `SUBSCRIBER_MONTHLY_MODELS` (e.g. 100) as a fair-use cap per 30 days.
 
 ### 4. Vercel (hosting)
 1. https://vercel.com → sign in with GitHub → Import this repository.
@@ -42,11 +44,45 @@ update public.profiles set is_admin = true where email = 'your@email.com';
 ```
 Now `/admin` lets you upload STL/3MF/OBJ/STEP/ZIP files with a preview picture and price.
 
-### 6. Go live
-Test a free model, a subscription and a store purchase with card `4242 4242 4242 4242`. Then switch Stripe to Live mode, create the live price and webhook, and replace the three Stripe variables in Vercel.
+### 6. Connect the 3D model designer project
+Set `DESIGNER_API_KEY` in Vercel to a long random string (`openssl rand -hex 32`). The designer project uses it as `Authorization: Bearer <key>` for these endpoints. They are off until the key is set.
+
+**Publish a model to the home page** (do this for each model made that day):
+```bash
+curl -X POST https://YOUR-SITE/api/designer/models \
+  -H "Authorization: Bearer $DESIGNER_API_KEY" \
+  -F title="Low-poly fox phone stand" \
+  -F description="Prints without supports, 2 h on a 0.4 mm nozzle" \
+  -F image=@fox.png \
+  -F source_ref=fox-2026-12-08      # optional: your id; sending it again updates the same entry
+# optional: -F made_on=2026-12-08   -F product_id=<store product id to link "Get the print file">
+```
+Hide one again with `DELETE /api/designer/models?source_ref=fox-2026-12-08`.
+
+**Pick up customer ideas.** Each idea is a request with its versions:
+```bash
+curl "https://YOUR-SITE/api/designer/requests?since=2026-12-08T00:00:00Z" -H "Authorization: Bearer $DESIGNER_API_KEY"
+```
+Returns `requests[]` with `id`, `customer_id`, `title`, `latest_prompt`, `revision_count`, `designer_status`, `updated_at` and `revisions[]` (prompt and status of each version), oldest change first. Pass the last `updated_at` you saw as `since` next time. A customer change sets the request back to `new`.
+
+Tell the customer where it stands (shown on their `/ideas` page):
+```bash
+curl -X PATCH https://YOUR-SITE/api/designer/requests/<id> -H "Authorization: Bearer $DESIGNER_API_KEY" \
+  -H "Content-Type: application/json" -d '{"status":"in_progress","note":"Adding screw holes now"}'
+```
+`status` is `new`, `in_progress` or `done`.
+
+**Instant push (optional).** Set `DESIGNER_WEBHOOK_URL` and every new idea or change is POSTed there as JSON (`type`, `request_id`, `revision`, `customer_id`, `prompt`, `generation_id`, `created_at`), with header `X-Filamint-Signature: sha256=<HMAC-SHA256 of the body using DESIGNER_API_KEY>`. If a push fails, the pull endpoint above still has everything.
+
+### Something not working?
+Open `https://YOUR-SITE/api/health`. It shows, as yes/no only, which environment variables are set and which database files have been run. In Vercel, check that each variable is ticked for **Preview** as well as **Production**, or preview links will show "Internal Server Error". After changing variables, redeploy.
+
+### 7. Go live
+Test three free ideas (the fourth should ask you to upgrade), a change to an idea, a subscription and a store purchase with card `4242 4242 4242 4242`. Then switch Stripe to Live mode, create the live price and webhook, and replace the three Stripe variables in Vercel.
 
 ## Security design
-- **Quota and paid access are enforced on the server.** `reserve_generation` in Postgres locks the user's row, counts their models and refuses past the limit in one transaction, so parallel requests can't bypass it. Only the server (service role) can call it.
+- **Quota and paid access are enforced on the server.** `reserve_design_change` in Postgres locks the user's row, counts today's designs and changes and refuses past the limit in one transaction, so parallel requests can't bypass it. It also checks that a change belongs to the customer's own idea. Only the server (service role) can call it. Failed designs don't count.
+- **Designer feed** endpoints need the `DESIGNER_API_KEY` bearer token (compared in constant time, at least 24 characters, or the feed stays off), are rate limited, and only accept PNG/JPEG/WebP images up to 5 MB stored under random names.
 - **Row-level security** on every table. Users can read only their own profile, models and purchases, and cannot write billing, admin or quota fields at all.
 - **Private storage.** Model and store files live in private buckets. Downloads are 60-second signed URLs issued after an ownership/purchase check.
 - **Stripe webhooks** are signature-verified, de-duplicated, and subscriptions are re-read from Stripe so out-of-order events can't grant access. Product prices come from the database, never from the browser, and the paid amount is checked.

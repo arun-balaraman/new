@@ -15,7 +15,7 @@ function LoginInner() {
     <div className="wrap" style={{ maxWidth: 440, padding: "70px 20px" }}>
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Sign in to Filamint</h2>
-        <p className="muted small">New here? Signing in creates your account and unlocks 3 free models.</p>
+        <p className="muted small">New here? Signing in creates your account and gives you 3 free designs or changes every day.</p>
         <button className="btn ghost" style={{ width: "100%" }} onClick={() =>
           browserClient().auth.signInWithOAuth({ provider: "google", options: { redirectTo: redirect() } })}>
           Continue with Google
