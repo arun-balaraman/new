@@ -4,9 +4,9 @@ import { userClient } from "@/lib/supabase-server";
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
-  const next = url.searchParams.get("next") ?? "/create";
+  const next = url.searchParams.get("next") ?? "/ideas";
   // Only allow same-site relative redirects (no open redirect).
-  const safeNext = next.startsWith("/") && !next.startsWith("//") && !next.includes("\\") ? next : "/create";
+  const safeNext = next.startsWith("/") && !next.startsWith("//") && !next.includes("\\") ? next : "/ideas";
   if (code) {
     const sb = await userClient();
     const { error } = await sb.auth.exchangeCodeForSession(code);

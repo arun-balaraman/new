@@ -74,6 +74,16 @@ curl -X PATCH https://YOUR-SITE/api/designer/requests/<id> -H "Authorization: Be
 
 **Instant push (optional).** Set `DESIGNER_WEBHOOK_URL` and every new idea or change is POSTed there as JSON (`type`, `request_id`, `revision`, `customer_id`, `prompt`, `generation_id`, `created_at`), with header `X-Filamint-Signature: sha256=<HMAC-SHA256 of the body using DESIGNER_API_KEY>`. If a push fails, the pull endpoint above still has everything.
 
+### Claude as the designer (default)
+With `DESIGN_ENGINE=claude` (the default), nothing goes to Meshy. Each idea or change waits in a queue and shows "In the design queue" to the customer. Photo to 3D is hidden. Claude works the queue like this:
+```bash
+export FILAMINT_URL=https://YOUR-SITE DESIGNER_API_KEY=...
+node scripts/designer/sync-ideas.mjs ideas/        # one folder per idea + QUEUE.md of ideas waiting for a design
+# ...Claude designs the newest version of each queued idea (STEP + STL)...
+node scripts/designer/upload-design.mjs <request-id> design.zip "Note to the customer"
+```
+The upload goes straight to private storage, and the customer's newest version gets a Download button. To go back to instant AI models, set `DESIGN_ENGINE=meshy` and `MESHY_API_KEY`.
+
 ### Something not working?
 Open `https://YOUR-SITE/api/health`. It shows, as yes/no only, which environment variables are set and which database files have been run. In Vercel, check that each variable is ticked for **Preview** as well as **Production**, or preview links will show "Internal Server Error". After changing variables, redeploy.
 

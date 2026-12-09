@@ -20,6 +20,12 @@ export const serverEnv = {
   get designerWebhookUrl() { return process.env.DESIGNER_WEBHOOK_URL ?? ""; },
 };
 
+/**
+ * Who makes the models. "claude" (default): ideas wait in a queue for Claude to design
+ * (pulled from /api/designer/requests, finished files uploaded back). "meshy": instant AI generation.
+ */
+export const DESIGN_ENGINE: "claude" | "meshy" = process.env.DESIGN_ENGINE === "meshy" ? "meshy" : "claude";
+
 /** Free accounts get this many changes (new ideas, edits or photo models) per day. */
 export const FREE_CHANGES_PER_DAY = 3;
 /** Subscriber fair-use cap per 30 days. 0 or unset = unlimited. */
