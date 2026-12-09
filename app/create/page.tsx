@@ -3,10 +3,12 @@ import Link from "next/link";
 import { getUser, userClient } from "@/lib/supabase-server";
 import { getQuota, quotaLine } from "@/lib/quota";
 import Creator from "./Creator";
+import { DESIGN_ENGINE } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
 export default async function CreatePage() {
+  if (DESIGN_ENGINE !== "meshy") redirect("/ideas");
   const user = await getUser();
   if (!user) redirect("/login?next=/create");
   const quota = await getQuota(user.id);

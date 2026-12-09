@@ -12,10 +12,13 @@ type Err = { msg: string; upgrade?: boolean } | null;
 
 const DESIGNER_LABEL: Record<string, string> = { new: "Sent to our designers", in_progress: "Designer working on it", done: "Designer finished" };
 const busyStatus = (s: string) => s === "processing" || s === "pending";
+// Only AI generations ("processing") finish within minutes; queued ideas ("pending") wait for a designer.
+const pollStatus = (s: string) => s === "processing";
 
 function Status({ g }: { g: Rev }) {
   if (g.status === "succeeded") return <a className="btn sm" href={`/api/generations/${g.id}/download`}>Download</a>;
   if (g.status === "failed") return <span className="badge bad">Failed · not counted</span>;
+  if (g.status === "pending") return <span className="badge">In the design queue</span>;
   return <span className="badge"><span className="spin" style={{ width: 10, height: 10 }} /> Designing</span>;
 }
 
@@ -28,7 +31,7 @@ export default function Ideas({ initial, outOfFree }: { initial: DesignRequest[]
 
   // Poll revisions that are still being designed.
   useEffect(() => {
-    const pending = reqs.flatMap((r) => r.generations).filter((g) => busyStatus(g.status));
+    const pending = reqs.flatMap((r) => r.generations).filter((g) => pollStatus(g.status));
     if (!pending.length) return;
     const t = setTimeout(async () => {
       const updates = new Map<string, string>();
@@ -47,7 +50,7 @@ export default function Ideas({ initial, outOfFree }: { initial: DesignRequest[]
     setBusy(null);
     if (!r.ok) { setErr({ msg: r.data.error ?? "Something went wrong", upgrade: r.data.upgrade }); return false; }
     const now = new Date().toISOString();
-    const rev: Rev = { id: r.data.id, revision: r.data.revision, prompt, status: "processing", created_at: now };
+    const rev: Rev = { id: r.data.id, revision: r.data.revision, prompt, status: r.data.status ?? "processing", created_at: now };
     setReqs((cur) => {
       const existing = cur.find((x) => x.id === r.data.requestId);
       const updated: DesignRequest = existing
@@ -64,7 +67,7 @@ export default function Ideas({ initial, outOfFree }: { initial: DesignRequest[]
         <label htmlFor="idea"><h3>What should we design?</h3></label>
         <textarea id="idea" rows={4} maxLength={600} value={idea} onChange={(e) => setIdea(e.target.value)}
           placeholder="A wall hook shaped like a sleeping cat, flat back, two screw holes" />
-        <p className="muted small">Mention the style (low-poly, realistic, cartoon), rough size, and anything that helps printing, like a flat base. Each idea is saved here so you can come back and change it.</p>
+        <p className="muted small">Mention the style (low-poly, realistic, cartoon), rough size, and anything that helps printing, like a flat base. Each idea is saved here so you can come back and change it. Our designer works through new ideas every day, and your file appears here when it&apos;s ready.</p>
         {err && <div className="alert warn small">{err.msg} {err.upgrade && <Link href="/pricing">Go unlimited for $5 AUD/month →</Link>}</div>}
         <button className="btn" style={{ width: "100%", marginTop: 14 }} disabled={busy !== null || idea.trim().length < 3}
           onClick={async () => { if (await send(idea.trim())) setIdea(""); }}>

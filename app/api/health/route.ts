@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getBalance, meshyProblem } from "@/lib/meshy";
+import { DESIGN_ENGINE } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
 const REQUIRED = [
   "NEXT_PUBLIC_SITE_URL", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY",
-  "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_SUBSCRIPTION_PRICE_ID", "MESHY_API_KEY",
+  "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_SUBSCRIPTION_PRICE_ID",
+  ...(DESIGN_ENGINE === "meshy" ? ["MESHY_API_KEY"] : []),
 ];
 
 /**
@@ -35,8 +37,8 @@ export async function GET(req: Request) {
   }
 
   // Can we actually make models? Checks the key and credits without starting a task.
-  let meshy = "skipped: MESHY_API_KEY missing";
-  if (process.env.MESHY_API_KEY) {
+  let meshy = DESIGN_ENGINE === "meshy" ? "skipped: MESHY_API_KEY missing" : "ok (not used: ideas are designed by Claude)";
+  if (DESIGN_ENGINE === "meshy" && process.env.MESHY_API_KEY) {
     try { const credits = await getBalance(); meshy = Number.isFinite(credits) ? `ok (${credits} credits left)` : "ok"; }
     catch (e) { meshy = meshyProblem(e); }
   }
@@ -47,5 +49,5 @@ export async function GET(req: Request) {
   try { siteUrlMatchesThisAddress = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "").host === host; } catch { /* unset */ }
 
   const ok = Object.values(env).every(Boolean) && Object.values(database).every((v) => v === "ok") && meshy.startsWith("ok");
-  return NextResponse.json({ ok, env, siteUrlMatchesThisAddress, meshy, optional, database }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ ok, designEngine: DESIGN_ENGINE, env, siteUrlMatchesThisAddress, meshy, optional, database }, { headers: { "Cache-Control": "no-store" } });
 }

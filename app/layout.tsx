@@ -2,6 +2,7 @@ import "./globals.css";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getUser, getProfile } from "@/lib/supabase-server";
+import { DESIGN_ENGINE } from "@/lib/env";
 
 export const metadata: Metadata = {
   title: "Filamint: new 3D models every day, and your ideas designed for print",
@@ -17,7 +18,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <header className="nav"><div className="wrap">
           <Link href="/" className="logo">fila<span>mint</span></Link>
           <Link href="/ideas" className="link">Your ideas</Link>
-          <Link href="/create" className="link hide-sm">Photo to 3D</Link>
+          {DESIGN_ENGINE === "meshy" && <Link href="/create" className="link hide-sm">Photo to 3D</Link>}
           <Link href="/store" className="link">Store</Link>
           <Link href="/pricing" className="link hide-sm">Pricing</Link>
           {profile?.is_admin && <Link href="/admin" className="link">Admin</Link>}
