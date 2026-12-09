@@ -11,7 +11,7 @@ const REQUIRED = [
 /**
  * Setup check for the site owner. Shows only yes/no for each setup step, never any values.
  */
-export async function GET() {
+export async function GET(req: Request) {
   const env = Object.fromEntries(REQUIRED.map((k) => [k, Boolean(process.env[k])]));
   const optional = { DESIGNER_API_KEY: (process.env.DESIGNER_API_KEY ?? "").length >= 24 };
 
@@ -33,6 +33,11 @@ export async function GET() {
     }
   }
 
+  // NEXT_PUBLIC_SITE_URL is used for Stripe return links, so it should be the address people visit.
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "";
+  let siteUrlMatchesThisAddress = false;
+  try { siteUrlMatchesThisAddress = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "").host === host; } catch { /* unset */ }
+
   const ok = Object.values(env).every(Boolean) && Object.values(database).every((v) => v === "ok");
-  return NextResponse.json({ ok, env, optional, database }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ ok, env, siteUrlMatchesThisAddress, optional, database }, { headers: { "Cache-Control": "no-store" } });
 }
