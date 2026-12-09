@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { adminClient, getUser } from "@/lib/supabase-server";
 import { FREE_CHANGES_PER_DAY, QUOTA_TIMEZONE, SUBSCRIBER_MONTHLY_MODELS } from "@/lib/env";
 import { jsonError, rateLimit, sameOrigin, clientIp, UUID_RE } from "@/lib/security";
-import { startTask } from "@/lib/meshy";
+import { startTask, meshyProblem } from "@/lib/meshy";
 import { notifyDesigner } from "@/lib/designer";
 
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
@@ -64,8 +64,10 @@ export async function POST(req: Request) {
     }
     return NextResponse.json({ id: genId, requestId: row.request_id, revision: row.revision });
   } catch (e) {
-    console.error("meshy start", (e as Error).message);
-    await db.from("generations").update({ status: "failed", error: "Generator unavailable" }).eq("id", genId);
+    console.error("meshy start:", meshyProblem(e), (e as Error).message);
+    await db.from("generations").update({ status: "failed", error: meshyProblem(e) }).eq("id", genId);
+    // A brand-new idea that never got designed shouldn't linger in the customer's list.
+    if (row.request_id && row.revision === 1) await db.from("design_requests").delete().eq("id", row.request_id);
     return jsonError("The generator is unavailable right now. This attempt did not use up a free change.", 502);
   }
 }

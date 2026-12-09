@@ -5,8 +5,8 @@ import { browserClient } from "@/lib/supabase-browser";
 
 function LoginInner() {
   const params = useSearchParams();
-  const rawNext = params.get("next") ?? "/create";
-  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/create";
+  const rawNext = params.get("next") ?? "/ideas";
+  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/ideas";
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "busy" | "sent" | "error">(params.get("error") ? "error" : "idle");
   const redirect = () => `${location.origin}/auth/callback?next=${encodeURIComponent(next)}`;

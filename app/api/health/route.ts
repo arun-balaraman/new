@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { getBalance, meshyProblem } from "@/lib/meshy";
 
 export const dynamic = "force-dynamic";
 
@@ -33,11 +34,18 @@ export async function GET(req: Request) {
     }
   }
 
+  // Can we actually make models? Checks the key and credits without starting a task.
+  let meshy = "skipped: MESHY_API_KEY missing";
+  if (process.env.MESHY_API_KEY) {
+    try { const credits = await getBalance(); meshy = Number.isFinite(credits) ? `ok (${credits} credits left)` : "ok"; }
+    catch (e) { meshy = meshyProblem(e); }
+  }
+
   // NEXT_PUBLIC_SITE_URL is used for Stripe return links, so it should be the address people visit.
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "";
   let siteUrlMatchesThisAddress = false;
   try { siteUrlMatchesThisAddress = new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "").host === host; } catch { /* unset */ }
 
-  const ok = Object.values(env).every(Boolean) && Object.values(database).every((v) => v === "ok");
-  return NextResponse.json({ ok, env, siteUrlMatchesThisAddress, optional, database }, { headers: { "Cache-Control": "no-store" } });
+  const ok = Object.values(env).every(Boolean) && Object.values(database).every((v) => v === "ok") && meshy.startsWith("ok");
+  return NextResponse.json({ ok, env, siteUrlMatchesThisAddress, meshy, optional, database }, { headers: { "Cache-Control": "no-store" } });
 }
