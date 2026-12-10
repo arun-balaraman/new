@@ -13,7 +13,8 @@
 //   SLICER_MACHINE     printer preset .json  (e.g. "Bambu Lab P1S 0.4 nozzle")
 //   SLICER_PROCESS     process preset .json  (e.g. "0.20mm Standard @BBL X1C")
 //   SLICER_FILAMENT    filament preset .json (e.g. "Generic PETG @BBL X1C")
-// Export the three presets from Bambu Studio, or point at the files under resources\profiles\BBL.
+// Bambu's built-in presets "inherit" from parent files; flatten them first or PETG loads as PLA with 0 g:
+//   node scripts/slicer/flatten-presets.mjs "<Bambu Studio>\resources\profiles\BBL" <out-folder> "<preset name>"...
 // Each sliced job is kept as <work-folder>\<order-id>\sliced.gcode.3mf, ready to send to the printer.
 import { mkdir, readFile, writeFile, appendFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -24,10 +25,11 @@ import { inflateRawSync } from "node:zlib";
 const args = process.argv.slice(2);
 const testFile = args[0] === "--test" ? args[1] : null;
 const work = resolve(testFile ? join(process.cwd(), "slicer-test") : args[0] ?? "");
+const cfgDir = testFile ? process.cwd() : work; // --test reads slicer.json from the folder you run it in
 if (!testFile && !args[0]) { console.error("Pass the work folder, or --test <model.stl>"); process.exit(1); }
 await mkdir(work, { recursive: true });
 
-const fileCfg = JSON.parse(await readFile(join(work, "slicer.json"), "utf8").catch(() => "{}"));
+const fileCfg = JSON.parse(await readFile(join(cfgDir, "slicer.json"), "utf8").catch(() => "{}"));
 const cfg = (k, d = "") => process.env[k] || fileCfg[k] || d;
 const site = cfg("FILAMINT_URL").replace(/\/$/, "");
 const key = cfg("SLICER_API_KEY") || cfg("DESIGNER_API_KEY");
@@ -48,7 +50,8 @@ async function slice(model, outDir, colours = 1) {
     ...(isProject ? [] : ["--orient", "1"]), "--arrange", "1",
     "--load-settings", `${presets.machine};${presets.process}`,
     "--load-filaments", Array(Math.max(1, colours)).fill(presets.filament).join(";"),
-    "--slice", "0", "--outputdir", outDir, "--export-3mf", out, model,
+    // --export-3mf takes a file name inside --outputdir; a full path fails (exit -13) on Bambu Studio 2.9.
+    "--slice", "0", "--outputdir", outDir, "--export-3mf", "sliced.gcode.3mf", model,
   ];
   const { code, output } = await new Promise((res) => {
     const p = spawn(studio, cli, { windowsHide: true });
