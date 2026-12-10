@@ -149,14 +149,14 @@ export default function PrintOrders({ initial }: { initial: PrintOrder[] }) {
         </div>
 
         {estQuote && (
-          <div className="alert ok small">Rough estimate: about <strong>{aud(estQuote.total_cents)}</strong> for {quantity} ({Math.round(estQuote.grams_each)} g each, ~{hours(est!.seconds)} each). Your real quote comes from slicing, usually within the hour while our printer PC is on.</div>
+          <div className="alert ok small">Rough estimate: about <strong>{aud(estQuote.total_cents)}</strong> including ${PRINT_PRICING.postage.toFixed(2)} postage for {quantity} ({Math.round(estQuote.grams_each)} g each, ~{hours(est!.seconds)} each). Your real quote comes from slicing, usually within the hour while our printer PC is on.</div>
         )}
         {file && !mesh && <p className="muted small">We&apos;ll price this file once it&apos;s sliced.</p>}
         {err && <div className="alert err small">{err}</div>}
         <button className="btn" style={{ width: "100%", marginTop: 14 }} disabled={!file || busy !== null} onClick={submit}>
           {busy === "new" ? <><span className="spin" /> Uploading…</> : "Upload and get my quote"}
         </button>
-        <p className="muted small" style={{ marginBottom: 0 }}>Prices in AUD. Orders start at ${PRINT_PRICING.minimumOrder.toFixed(2)}. You only pay after you see the quote. Postage or pickup is arranged after payment.</p>
+        <p className="muted small" style={{ marginBottom: 0 }}>Prices in AUD. Printing starts at ${PRINT_PRICING.minimumOrder.toFixed(2)}, plus ${PRINT_PRICING.postage.toFixed(2)} flat postage anywhere in Australia. You only pay after you see the quote.</p>
       </div>
 
       {orders.length > 0 && <h2 style={{ margin: "10px 0 0" }}>Your print orders</h2>}
@@ -175,7 +175,7 @@ export default function PrintOrders({ initial }: { initial: PrintOrder[] }) {
             {o.status === "quoting" && o.est_cents && <p className="muted small">Rough estimate {aud(o.est_cents)}. Your exact quote appears here once it&apos;s sliced.</p>}
             {o.price_cents && o.sliced_grams && o.sliced_seconds && (
               <div className="row" style={{ borderBottom: 0, paddingBottom: 0 }}>
-                <div className="small">{Math.round(o.sliced_grams)} g of PETG and {hours(o.sliced_seconds)} of printing per copy{o.plates && o.plates > 1 ? ` (${o.plates} plates)` : ""}</div>
+                <div className="small">{Math.round(o.sliced_grams)} g of PETG and {hours(o.sliced_seconds)} of printing per copy{o.plates && o.plates > 1 ? ` (${o.plates} plates)` : ""} · includes ${PRINT_PRICING.postage.toFixed(2)} postage</div>
                 <div style={{ fontSize: 26, fontWeight: 800 }}>{aud(o.price_cents)}</div>
               </div>
             )}

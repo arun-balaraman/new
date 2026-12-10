@@ -35,7 +35,7 @@ export default async function PrintPage({ searchParams }: { searchParams: Promis
         {intro}
         <div className="card" style={{ maxWidth: 560 }}>
           <h3>Get a quote</h3>
-          <p className="muted small">Sign in so we can save your file and send you the quote. Orders start at ${PRINT_PRICING.minimumOrder.toFixed(2)} AUD.</p>
+          <p className="muted small">Sign in so we can save your file and send you the quote. Printing starts at ${PRINT_PRICING.minimumOrder.toFixed(2)} AUD, plus ${PRINT_PRICING.postage.toFixed(2)} flat postage.</p>
           <Link href="/login?next=/print" className="btn" style={{ width: "100%" }}>Sign in to upload your model</Link>
         </div>
       </div>

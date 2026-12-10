@@ -20,8 +20,10 @@ export const PRINT_PRICING = {
   extraColourFee: 1.50,
   /** Profit: 50% on top of every cost above. */
   markup: 0.50,
-  /** Smallest order we accept. */
+  /** Smallest order we accept (print price, before postage). */
   minimumOrder: 12.00,
+  /** Flat postage per order, added after the markup (no profit on postage). */
+  postage: 10.00,
 } as const;
 
 export const MAX_COLOURS = 4; // Bambu AMS holds 4 spools
@@ -35,7 +37,7 @@ export const PETG_COLOURS = ["Black", "White", "Grey", "Red", "Blue", "Green", "
 export type PriceBreakdown = {
   grams_each: number; hours_each: number; quantity: number; colours: number;
   filament: number; electricity: number; machine: number; handling: number; extra_colours: number;
-  cost: number; profit: number; minimum_applied: boolean; total: number; total_cents: number;
+  cost: number; profit: number; minimum_applied: boolean; print_total: number; postage: number; total: number; total_cents: number;
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -52,12 +54,14 @@ export function quotePrint(gramsEach: number, secondsEach: number, quantity: num
   const cost = filament + electricity + machine + handling + extra;
   const withProfit = cost * (1 + p.markup);
   const minimumApplied = withProfit < p.minimumOrder;
-  // Round up to the next 50 cents so prices look tidy.
-  const total = Math.ceil(Math.max(withProfit, p.minimumOrder) * 2) / 2;
+  // Round up to the next 50 cents so prices look tidy, then add postage.
+  const printTotal = Math.ceil(Math.max(withProfit, p.minimumOrder) * 2) / 2;
+  const total = printTotal + p.postage;
   return {
     grams_each: r2(gramsEach), hours_each: r2(hoursEach), quantity, colours,
     filament: r2(filament), electricity: r2(electricity), machine: r2(machine), handling: r2(handling), extra_colours: r2(extra),
-    cost: r2(cost), profit: r2(total - cost), minimum_applied: minimumApplied, total, total_cents: Math.round(total * 100),
+    cost: r2(cost), profit: r2(printTotal - cost), minimum_applied: minimumApplied,
+    print_total: printTotal, postage: p.postage, total, total_cents: Math.round(total * 100),
   };
 }
 
