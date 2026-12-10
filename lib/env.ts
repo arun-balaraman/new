@@ -18,6 +18,8 @@ export const serverEnv = {
   get designerApiKey() { return process.env.DESIGNER_API_KEY ?? ""; },
   /** Optional URL that receives every new idea and change as a signed POST. */
   get designerWebhookUrl() { return process.env.DESIGNER_WEBHOOK_URL ?? ""; },
+  /** Key the slicer on the shop PC uses for /api/slicer/*. Falls back to DESIGNER_API_KEY. */
+  get slicerApiKey() { return process.env.SLICER_API_KEY || process.env.DESIGNER_API_KEY || ""; },
 };
 
 /**
