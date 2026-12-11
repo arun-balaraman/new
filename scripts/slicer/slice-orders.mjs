@@ -118,6 +118,8 @@ async function api(path, body) {
     headers: { Authorization: `Bearer ${key}`, ...(body ? { "Content-Type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
+  const type = res.headers.get("content-type") ?? "";
+  if (!type.includes("application/json")) throw new Error(`${path}: ${res.status} but not JSON (${type}); is the slicer API deployed?`);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`${path}: ${res.status} ${data.error ?? ""}`);
   return data;
@@ -126,11 +128,19 @@ async function api(path, body) {
 if (testFile) {
   const r = await slice(resolve(testFile), join(work, "test"));
   console.log(`${r.grams} g, ${(r.seconds / 3600).toFixed(2)} h, ${r.plates} plate(s). Sliced file: ${join(work, "test", "sliced.gcode.3mf")}`);
-  process.exit(0);
+} else if (!site || !key) {
+  console.error("Set FILAMINT_URL and SLICER_API_KEY"); process.exitCode = 1;
+} else {
+  // Set exitCode and let Node finish on its own: process.exit() right after a failed fetch
+  // can trip a libuv assertion on Windows.
+  let jobs = [];
+  try { ({ jobs } = await api("/api/slicer/jobs")); if (!Array.isArray(jobs)) throw new Error("no jobs list in reply"); }
+  catch (e) { await log(`pick-up failed: ${e.message}`); process.exitCode = 1; jobs = []; }
+  await runJobs(jobs);
+  if (!process.exitCode) console.log(`Done: ${jobs.length} order(s) checked.`);
 }
 
-if (!site || !key) { console.error("Set FILAMINT_URL and SLICER_API_KEY"); process.exit(1); }
-const { jobs } = await api("/api/slicer/jobs");
+async function runJobs(jobs) {
 for (const job of jobs) {
   const dir = join(work, job.id);
   try {
@@ -150,4 +160,4 @@ for (const job of jobs) {
     await api(`/api/slicer/jobs/${job.id}`, { review: true, note: "Our slicer couldn't process this file automatically, so we're checking it by hand. We'll update your quote here soon." }).catch(() => {});
   }
 }
-console.log(`Done: ${jobs.length} order(s) checked.`);
+}
