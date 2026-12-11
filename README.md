@@ -59,8 +59,9 @@ curl -X POST https://YOUR-SITE/api/designer/models \
 ```
 Hide one again with `DELETE /api/designer/models?source_ref=fox-2026-12-08`.
 
-**Sell models in the Store.** Put a batch on sale at $2 AUD each and add them to the gallery in one go
-(`POST`/`PUT /api/designer/products` under the hood, same as /admin but with the designer key):
+**Sell models in the Store.** Put a batch on sale at $2 AUD each
+(`POST`/`PUT /api/designer/products` under the hood, same as /admin but with the designer key). Store files stay off
+the home page gallery unless you add `--gallery`; `--hide-gallery` takes a batch back off it:
 ```bash
 FILAMINT_URL=https://YOUR-SITE DESIGNER_API_KEY=... node scripts/designer/publish-store.mjs <folder> [--dry-run]
 ```
