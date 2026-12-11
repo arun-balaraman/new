@@ -59,6 +59,14 @@ curl -X POST https://YOUR-SITE/api/designer/models \
 ```
 Hide one again with `DELETE /api/designer/models?source_ref=fox-2026-12-08`.
 
+**Sell models in the Store.** Put a batch on sale at $2 AUD each and add them to the gallery in one go
+(`POST`/`PUT /api/designer/products` under the hood, same as /admin but with the designer key):
+```bash
+FILAMINT_URL=https://YOUR-SITE DESIGNER_API_KEY=... node scripts/designer/publish-store.mjs <folder> [--dry-run]
+```
+`<folder>` holds `manifest.json` (title, description, made_on, price_aud, file, preview per model) plus the zips and
+pictures it names. Progress is saved in `published.json`, so re-running only does what's left.
+
 **Pick up customer ideas.** Each idea is a request with its versions:
 ```bash
 curl "https://YOUR-SITE/api/designer/requests?since=2026-12-08T00:00:00Z" -H "Authorization: Bearer $DESIGNER_API_KEY"
