@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { postJson } from "@/lib/fetchjson";
 
@@ -15,10 +16,12 @@ const busyStatus = (s: string) => s === "processing" || s === "pending";
 // Only AI generations ("processing") finish within minutes; queued ideas ("pending") wait for a designer.
 const pollStatus = (s: string) => s === "processing";
 
-function Status({ g }: { g: Rev }) {
+function Status({ g, working }: { g: Rev; working?: boolean }) {
   if (g.status === "succeeded") return <a className="btn sm" href={`/api/generations/${g.id}/download`}>Download</a>;
   if (g.status === "failed") return <span className="badge bad">Failed · not counted</span>;
-  if (g.status === "pending") return <span className="badge">In the design queue</span>;
+  if (g.status === "pending") return working
+    ? <span className="badge ok"><span className="spin" style={{ width: 10, height: 10 }} /> Processing</span>
+    : <span className="badge">In the design queue</span>;
   return <span className="badge"><span className="spin" style={{ width: 10, height: 10 }} /> Designing</span>;
 }
 
@@ -28,6 +31,19 @@ export default function Ideas({ initial, outOfFree }: { initial: DesignRequest[]
   const [busy, setBusy] = useState<string | null>(null); // "new" or a request id
   const [err, setErr] = useState<Err>(outOfFree ? { msg: "You've used today's free changes. They reset at midnight.", upgrade: true } : null);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const router = useRouter();
+
+  // Fresh data from the server (after router.refresh) replaces what's shown.
+  useEffect(() => { setReqs(initial); }, [initial]);
+
+  // While an idea waits for our designer, re-check every 30 seconds so "Processing" and the
+  // Download button appear without the customer reloading. Paused while they're editing.
+  const waiting = reqs.some((r) => r.generations[0]?.status === "pending");
+  useEffect(() => {
+    if (!waiting || editing) return;
+    const t = setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, 30000);
+    return () => clearInterval(t);
+  }, [waiting, editing, router]);
 
   // Poll revisions that are still being designed.
   useEffect(() => {
@@ -86,7 +102,7 @@ export default function Ideas({ initial, outOfFree }: { initial: DesignRequest[]
                 <h3 style={{ overflowWrap: "anywhere" }}>{r.title}</h3>
                 <div className="muted small">Version {r.revision_count} · updated {new Date(r.updated_at).toLocaleString("en-AU")} · <span className="badge">{DESIGNER_LABEL[r.designer_status] ?? r.designer_status}</span></div>
               </div>
-              {latest && <Status g={latest} />}
+              {latest && <Status g={latest} working={r.designer_status === "in_progress"} />}
             </div>
             {r.designer_note && <div className="alert ok small">Note from our designer: {r.designer_note}</div>}
 
