@@ -18,6 +18,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <header className="nav"><div className="wrap">
           <Link href="/" className="logo">fila<span>mint</span></Link>
           <Link href="/ideas" className="link">Your ideas</Link>
+          <Link href="/print" className="link" title="3D Print as a Service: send us your model and we print it">3D Print Service (3DPAS)</Link>
           {DESIGN_ENGINE === "meshy" && <Link href="/create" className="link hide-sm">Photo to 3D</Link>}
           <Link href="/store" className="link">Store</Link>
           <Link href="/pricing" className="link hide-sm">Pricing</Link>

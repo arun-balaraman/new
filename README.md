@@ -84,6 +84,23 @@ node scripts/designer/upload-design.mjs <request-id> design.zip "Note to the cus
 ```
 The upload goes straight to private storage, and the customer's newest version gets a Download button. To go back to instant AI models, set `DESIGN_ENGINE=meshy` and `MESHY_API_KEY`.
 
+### 3D Print as a Service (3DPAS, `/print`)
+Customers upload their own STL, 3MF or OBJ, pick up to 4 PETG colours, and get a quote from real slicing results.
+
+1. Run `supabase/003_print_orders.sql` in the Supabase SQL Editor (adds `print_orders` and the private `print-uploads` bucket).
+2. Optional: set `SLICER_API_KEY` in Vercel (else `DESIGNER_API_KEY` is used).
+3. On the PC with Bambu Studio, make a work folder with a `slicer.json`:
+   ```json
+   { "FILAMINT_URL": "https://YOUR-SITE", "SLICER_API_KEY": "...",
+     "BAMBU_STUDIO": "C:\\Program Files\\Bambu Studio\\bambu-studio.exe",
+     "SLICER_MACHINE": "C:\\...\\machine.json", "SLICER_PROCESS": "C:\\...\\process.json", "SLICER_FILAMENT": "C:\\...\\petg.json" }
+   ```
+   Check it with `node scripts/slicer/slice-orders.mjs --test some-model.stl`, then run `node scripts/slicer/slice-orders.mjs <work-folder>` on a schedule (e.g. Task Scheduler every 10 minutes).
+4. Each run downloads waiting orders, slices them headless, and posts grams and print time to `POST /api/slicer/jobs/<id>`. The server prices it and the customer sees "Accept and pay". Files that fail to slice go to `review`; quote them by hand with the same endpoint (`{"grams":..,"seconds":..}`).
+5. Paid orders: `GET /api/slicer/jobs?status=paid`. Move them on with `{"status":"printing"|"ready"|"shipped","note":"..."}`. The sliced `.gcode.3mf` is kept in `<work-folder>/<order-id>/`.
+
+**Price** (all in `lib/print-pricing.ts`): filament (grams × 1.15 waste × Jaycar slic3D PETG $17.95/kg) + electricity (hours × 0.15 kW × $0.30/kWh) + printer running cost ($0.50/print hour) + $4 handling per order + $1.50 per extra colour, then 50% markup, rounded up to 50c, minimum $12, then $10 flat postage (no markup on postage).
+
 ### Something not working?
 Open `https://YOUR-SITE/api/health`. It shows, as yes/no only, which environment variables are set and which database files have been run. In Vercel, check that each variable is ticked for **Preview** as well as **Production**, or preview links will show "Internal Server Error". After changing variables, redeploy.
 
