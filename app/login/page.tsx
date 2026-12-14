@@ -1,5 +1,5 @@
 "use client";
-import { useState, useCallback, Suspense } from "react";
+import { useState, useCallback, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { browserClient } from "@/lib/supabase-browser";
 import { safeNext, NEXT_COOKIE } from "@/lib/safe-next";
@@ -9,6 +9,8 @@ const ERRORS: Record<string, string> = {
   expired: "That sign-in link has expired or was already used. Enter your email to get a new one.",
   link: "That sign-in link didn't work. Enter your email to get a new one, or type the code from the email.",
   send: "We couldn't send the email. Please check the address and try again in a minute.",
+  wait: "We just sent you a link. Please check your inbox (and spam), or wait a minute before asking for another one.",
+  busy: "Lots of people are signing in right now, so we couldn't send your link. Please try again in a few minutes, or use Google.",
   code: "That code didn't work. Check it and try again, or get a new email.",
 };
 
@@ -20,8 +22,11 @@ function LoginInner() {
   const [state, setState] = useState<"idle" | "busy" | "sent" | "checking">("idle");
   const [error, setError] = useState<string | null>(() => {
     const e = params.get("error");
-    return e ? ERRORS[e] ?? ERRORS.link : null;
+    if (!e) return null;
+    return ERRORS[e] ?? ERRORS.link;
   });
+  // Supabase puts the reason in the #hash, e.g. #error_code=otp_expired (only readable in the browser).
+  useEffect(() => { if (location.hash.includes("otp_expired")) setError(ERRORS.expired); }, []);
   const onGoogleError = useCallback((m: string) => setError(m), []);
   const redirect = () => `${location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
 
@@ -37,7 +42,12 @@ function LoginInner() {
           // Remember where to go after the email link is clicked (it may open on another device, where this is simply ignored).
           document.cookie = `${NEXT_COOKIE}=${encodeURIComponent(next)}; path=/; max-age=3600; samesite=lax`;
           const { error } = await browserClient().auth.signInWithOtp({ email, options: { emailRedirectTo: redirect() } });
-          if (error) { setState("idle"); setError(ERRORS.send); } else setState("sent");
+          if (!error) setState("sent");
+          else {
+            setState("idle");
+            const limited = error.status === 429 || error.code === "over_email_send_rate_limit";
+            setError(!limited ? ERRORS.send : /after \d+ seconds/.test(error.message) ? ERRORS.wait : ERRORS.busy);
+          }
         }}>
           <input type="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
           <button className="btn" style={{ width: "100%", marginTop: 12 }} disabled={state === "busy"}>
