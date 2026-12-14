@@ -16,6 +16,13 @@ Show the 3D models you design every day, turn customers' ideas into print-ready 
 2. SQL Editor → New query → paste all of `supabase/schema.sql` → Run. Then do the same with `supabase/002_ideas_and_daily_models.sql`. (Already set up? Just run the 002 file.)
 3. Project Settings → API: copy the **Project URL**, the **anon public** key and the **service_role** key.
 4. Authentication → URL Configuration: set Site URL to your Vercel URL and add `https://YOUR-SITE/auth/callback` to Redirect URLs.
+   Then Authentication → Emails (Templates): in both **Confirm signup** and **Magic Link**, replace the message with:
+   ```html
+   <h2>Sign in to Filamint</h2>
+   <p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">Sign in to Filamint</a></p>
+   <p>Or type this code on the sign-in page: <strong>{{ .Token }}</strong></p>
+   ```
+   This makes email links work when opened on a different device or mail app than the one that asked for them.
 5. (Optional) Authentication → Providers → Google: enable it with a Google OAuth client. Email links work without this.
 6. (Recommended) Authentication → Attack Protection: turn on CAPTCHA (Cloudflare Turnstile is free) to stop people creating many accounts for free models.
 
