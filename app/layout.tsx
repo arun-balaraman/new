@@ -6,7 +6,7 @@ import { DESIGN_ENGINE } from "@/lib/env";
 
 export const metadata: Metadata = {
   title: "Filamint: new 3D models every day, and your ideas designed for print",
-  description: "See the 3D models we design every day, describe your own idea to get a print-ready design, and buy print files for $2 AUD.",
+  description: "See the 3D models we design every day, describe your own idea to get a print-ready design, and download our print files free.",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

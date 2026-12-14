@@ -6,7 +6,7 @@ Show the 3D models you design every day, turn customers' ideas into print-ready 
 - **Your ideas (`/ideas`):** customers describe an idea in a text box and get a generated design. Each idea is saved as its own request with every version kept, so they can come back and change it. Every new idea and change is passed to the 3D model designer project.
 - Sign in with Google or an emailed link (Supabase Auth)
 - **3 free designs or changes per user per day** (resets at midnight Sydney time), then **$5 AUD/month for unlimited** (Stripe subscription)
-- Store: downloadable print files at **$2 AUD each** (Stripe Checkout), uploaded by you on `/admin`
+- Store: downloadable print files, **free for now** (`STORE_FREE`, default on; set `STORE_FREE=false` to charge the stored price, $2 AUD each, through Stripe Checkout), uploaded by you on `/admin`. A "Buy us a coffee" tip button (Stripe, $3/$5/$10 AUD) shows while it is free; set `NEXT_PUBLIC_COFFEE_URL` to link a Buy Me a Coffee or Ko-fi page instead
 - Hosting: Vercel Hobby (free) + Supabase Free + Stripe (no monthly fee, per-transaction fees only) + Meshy AI (generation credits)
 
 ## Setup (about 30 minutes)
