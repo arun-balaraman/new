@@ -1,7 +1,7 @@
 "use client";
 import { useState, useCallback, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { browserClient } from "@/lib/supabase-browser";
+import { browserClient, emailLinkClient } from "@/lib/supabase-browser";
 import { safeNext, NEXT_COOKIE } from "@/lib/safe-next";
 import GoogleButton from "./GoogleButton";
 
@@ -41,7 +41,7 @@ function LoginInner() {
           e.preventDefault(); setState("busy"); setError(null);
           // Remember where to go after the email link is clicked (it may open on another device, where this is simply ignored).
           document.cookie = `${NEXT_COOKIE}=${encodeURIComponent(next)}; path=/; max-age=3600; samesite=lax`;
-          const { error } = await browserClient().auth.signInWithOtp({ email, options: { emailRedirectTo: redirect() } });
+          const { error } = await emailLinkClient().auth.signInWithOtp({ email, options: { emailRedirectTo: `${location.origin}/auth/finish?next=${encodeURIComponent(next)}` } });
           if (!error) setState("sent");
           else {
             setState("idle");
