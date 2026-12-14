@@ -1,8 +1,9 @@
 "use client";
-import { useState, Suspense } from "react";
+import { useState, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { browserClient } from "@/lib/supabase-browser";
 import { safeNext, NEXT_COOKIE } from "@/lib/safe-next";
+import GoogleButton from "./GoogleButton";
 
 const ERRORS: Record<string, string> = {
   expired: "That sign-in link has expired or was already used. Enter your email to get a new one.",
@@ -21,6 +22,7 @@ function LoginInner() {
     const e = params.get("error");
     return e ? ERRORS[e] ?? ERRORS.link : null;
   });
+  const onGoogleError = useCallback((m: string) => setError(m), []);
   const redirect = () => `${location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
 
   return (
@@ -28,10 +30,7 @@ function LoginInner() {
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Sign in to Filamint</h2>
         <p className="muted small">New here? Signing in creates your account and gives you 3 free designs or changes every day.</p>
-        <button className="btn ghost" style={{ width: "100%" }} onClick={() =>
-          browserClient().auth.signInWithOAuth({ provider: "google", options: { redirectTo: redirect() } })}>
-          Continue with Google
-        </button>
+        <GoogleButton next={next} redirectTo={redirect} onError={onGoogleError} />
         <p className="muted small" style={{ textAlign: "center" }}>or get a sign-in link by email</p>
         <form onSubmit={async (e) => {
           e.preventDefault(); setState("busy"); setError(null);
