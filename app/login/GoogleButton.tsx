@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { browserClient } from "@/lib/supabase-browser";
+import { Button } from "@astryxdesign/core/Button";
 
 type Gsi = {
   accounts: { id: {
@@ -60,10 +61,8 @@ export default function GoogleButton({ next, redirectTo, onError }: { next: stri
   }, [next, onError]);
 
   const fallback = (
-    <button className="btn ghost" style={{ width: "100%" }} onClick={() =>
-      browserClient().auth.signInWithOAuth({ provider: "google", options: { redirectTo: redirectTo() } })}>
-      Continue with Google
-    </button>
+    <Button label="Continue with Google" width="100%" size="lg" onClick={() =>
+      browserClient().auth.signInWithOAuth({ provider: "google", options: { redirectTo: redirectTo() } })} />
   );
   if (!CLIENT_ID) return fallback;
   return (

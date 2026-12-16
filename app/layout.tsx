@@ -1,8 +1,16 @@
 import "./globals.css";
-import Link from "next/link";
 import type { Metadata } from "next";
+import { AppShell } from "@astryxdesign/core/AppShell";
+import { Center } from "@astryxdesign/core/Center";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Text } from "@astryxdesign/core/Text";
+import { Link } from "@astryxdesign/core/Link";
+import { Divider } from "@astryxdesign/core/Divider";
+import { VStack } from "@astryxdesign/core/VStack";
 import { getUser, getProfile } from "@/lib/supabase-server";
 import { DESIGN_ENGINE } from "@/lib/env";
+import { Providers } from "./providers";
+import SiteNav from "@/components/SiteNav";
 
 export const metadata: Metadata = {
   title: "Filamint: new 3D models every day, and your ideas designed for print",
@@ -13,23 +21,27 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const user = await getUser().catch(() => null);
   const profile = user ? await getProfile(user.id).catch(() => null) : null;
   return (
-    <html lang="en-AU">
+    <html lang="en-AU" data-theme="light">
       <body>
-        <header className="nav"><div className="wrap">
-          <Link href="/" className="logo">fila<span>mint</span></Link>
-          <Link href="/ideas" className="link">Your ideas</Link>
-          <Link href="/print" className="link" title="3D Print as a Service: send us your model and we print it">3D Print Service (3DPAS)</Link>
-          {DESIGN_ENGINE === "meshy" && <Link href="/create" className="link hide-sm">Photo to 3D</Link>}
-          <Link href="/store" className="link">Store</Link>
-          <Link href="/pricing" className="link hide-sm">Pricing</Link>
-          {profile?.is_admin && <Link href="/admin" className="link">Admin</Link>}
-          <div className="spacer" />
-          {user
-            ? <Link href="/account" className="btn ghost sm">Account</Link>
-            : <Link href="/login" className="btn sm">Sign in</Link>}
-        </div></header>
-        <main>{children}</main>
-        <footer><div className="wrap">© {new Date().getFullYear()} Filamint · Prices in AUD incl. GST where applicable · <Link href="/pricing">Pricing</Link></div></footer>
+        <Providers>
+          <AppShell
+            height="auto"
+            variant="surface"
+            topNav={<SiteNav signedIn={!!user} isAdmin={!!profile?.is_admin} showPhoto={DESIGN_ENGINE === "meshy"} />}>
+            {children}
+            <VStack gap={0}>
+              <Divider />
+              <Center axis="horizontal">
+                <HStack gap={3} wrap="wrap" vAlign="center" width="100%" maxWidth={1120} paddingInline={5} paddingBlock={6}>
+                  <Text type="supporting" color="secondary">© {new Date().getFullYear()} Filamint · Prices in AUD incl. GST where applicable</Text>
+                  <Link href="/pricing" type="supporting">Pricing</Link>
+                  <Link href="/store" type="supporting">Store</Link>
+                  <Link href="/print" type="supporting">Print service</Link>
+                </HStack>
+              </Center>
+            </VStack>
+          </AppShell>
+        </Providers>
       </body>
     </html>
   );

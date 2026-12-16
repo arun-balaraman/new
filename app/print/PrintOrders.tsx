@@ -3,6 +3,20 @@ import { useEffect, useState } from "react";
 import { browserClient } from "@/lib/supabase-browser";
 import { postJson } from "@/lib/fetchjson";
 import { stlStats, type MeshStats } from "@/lib/stl";
+import { Card } from "@astryxdesign/core/Card";
+import { VStack } from "@astryxdesign/core/VStack";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { Button } from "@astryxdesign/core/Button";
+import { ToggleButton } from "@astryxdesign/core/ToggleButton";
+import { FileInput } from "@astryxdesign/core/FileInput";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Spinner } from "@astryxdesign/core/Spinner";
 import { estimateFromMesh, quotePrint, MAX_COLOURS, MAX_PRINT_FILE_MB, MAX_QUANTITY, PETG_COLOURS, PRINT_PRICING } from "@/lib/print-pricing";
 
 export type PrintOrder = {
@@ -16,11 +30,15 @@ const SWATCH: Record<string, string> = {
   Black: "#111", White: "#f4f4f4", Grey: "#8a8f98", Red: "#d33", Blue: "#2f6fe0", Green: "#2a9d55",
   Yellow: "#f2c200", Orange: "#f07a1a", Brown: "#7a4b2a", Transparent: "linear-gradient(135deg,#ffffff22,#ffffff88)",
 };
-const STATUS: Record<string, [string, string]> = {
-  quoting: ["Slicing your model", ""], review: ["We're checking your file", ""], quoted: ["Quote ready", "ok"],
-  paid: ["Paid · in the print queue", "ok"], printing: ["Printing", "ok"], ready: ["Printed · ready", "ok"],
-  shipped: ["Sent", "ok"], cancelled: ["Cancelled", "bad"],
+type Tone = "neutral" | "info" | "success" | "error";
+const STATUS: Record<string, [string, Tone]> = {
+  quoting: ["Slicing your model", "neutral"], review: ["We're checking your file", "info"], quoted: ["Quote ready", "success"],
+  paid: ["Paid · in the print queue", "success"], printing: ["Printing", "success"], ready: ["Printed · ready", "success"],
+  shipped: ["Sent", "success"], cancelled: ["Cancelled", "error"],
 };
+const Swatch = ({ c }: { c: string }) => (
+  <span aria-hidden style={{ width: 14, height: 14, borderRadius: 99, background: SWATCH[c], border: "1px solid var(--color-border)", display: "inline-block" }} />
+);
 const BED_MM = 256; // Bambu Lab X1/P1/P2 series build plate
 const aud = (c: number) => `$${(c / 100).toFixed(2)}`;
 const hours = (s: number) => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
@@ -49,7 +67,8 @@ export default function PrintOrders({ initial }: { initial: PrintOrder[] }) {
     return () => clearTimeout(t);
   }, [orders]);
 
-  async function pick(f: File | null) {
+  async function pick(picked: File | File[] | null) {
+    const f = Array.isArray(picked) ? picked[0] ?? null : picked;
     setErr(null); setMesh(null); setFile(f);
     if (!f) return;
     const ext = f.name.split(".").pop()?.toLowerCase();
@@ -108,85 +127,79 @@ export default function PrintOrders({ initial }: { initial: PrintOrder[] }) {
   }
 
   return (
-    <div style={{ display: "grid", gap: 24 }}>
-      <div className="card">
-        <h3>Get a quote</h3>
-        <label className="drop" style={{ display: "block" }}>
-          <input type="file" accept=".stl,.3mf,.obj" style={{ display: "none" }} onChange={(e) => pick(e.target.files?.[0] ?? null)} />
-          {file ? <><strong style={{ overflowWrap: "anywhere" }}>{file.name}</strong><div className="muted small">{(file.size / 1024 / 1024).toFixed(1)} MB · click to choose another</div></>
-            : <><strong>Choose your 3D model</strong><div className="muted small">STL, 3MF or OBJ, up to {MAX_PRINT_FILE_MB} MB</div></>}
-        </label>
-        {mesh && (
-          <p className="muted small">Size {mesh.size.map((s) => s.toFixed(0)).join(" × ")} mm · {(mesh.volume / 1000).toFixed(1)} cm³</p>
-        )}
-        {tooBig && <div className="alert warn small">This model is bigger than our {BED_MM} mm build plate. We can split it or scale it down; tell us in the notes.</div>}
+    <VStack gap={6}>
+      <Card padding={6} elevation="low">
+        <VStack gap={5}>
+          <Heading level={2}>Get a quote</Heading>
+          <VStack gap={2}>
+            <FileInput mode="dropzone" label="Your 3D model" description={`STL, 3MF or OBJ, up to ${MAX_PRINT_FILE_MB} MB`}
+              accept=".stl,.3mf,.obj" value={file} onChange={pick} />
+            {mesh && <Text type="supporting" color="secondary">Size {mesh.size.map((s) => s.toFixed(0)).join(" × ")} mm · {(mesh.volume / 1000).toFixed(1)} cm³</Text>}
+          </VStack>
+          {tooBig && <Banner status="warning" title={`This model is bigger than our ${BED_MM} mm build plate. We can split it or scale it down; tell us in the notes.`} />}
 
-        <h3 style={{ marginTop: 20 }}>Colours <span className="muted small">(PETG, pick up to {MAX_COLOURS})</span></h3>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          {PETG_COLOURS.map((c) => {
-            const on = colours.includes(c);
-            return (
-              <button key={c} type="button" onClick={() => toggle(c)} aria-pressed={on} className="btn ghost sm"
-                style={{ borderColor: on ? "var(--mint)" : undefined, background: on ? "rgba(62,230,176,.1)" : undefined }}>
-                <span style={{ width: 14, height: 14, borderRadius: 99, background: SWATCH[c], border: "1px solid #ffffff44", display: "inline-block" }} />{c}
-              </button>
-            );
-          })}
-        </div>
-        {colours.length > 1 && <p className="muted small">Each extra colour adds ${PRINT_PRICING.extraColourFee.toFixed(2)} for filament swaps. Say which part goes in which colour below, or upload a coloured 3MF.</p>}
+          <VStack gap={2}>
+            <HStack gap={2} vAlign="center"><Text weight="semibold">Colours</Text><Text type="supporting" color="secondary">PETG, pick up to {MAX_COLOURS}</Text></HStack>
+            <HStack gap={2} wrap="wrap">
+              {PETG_COLOURS.map((c) => (
+                <ToggleButton key={c} size="sm" label={c} icon={<Swatch c={c} />} isPressed={colours.includes(c)} onPressedChange={() => toggle(c)} />
+              ))}
+            </HStack>
+            {colours.length > 1 && <Text type="supporting" color="secondary">Each extra colour adds ${PRINT_PRICING.extraColourFee.toFixed(2)} for filament swaps. Say which part goes in which colour below, or upload a coloured 3MF.</Text>}
+          </VStack>
 
-        <div style={{ display: "grid", gridTemplateColumns: "140px 1fr", gap: 16, marginTop: 16 }}>
-          <div>
-            <label htmlFor="qty" className="small">How many</label>
-            <input id="qty" type="number" min={1} max={MAX_QUANTITY} value={quantity}
-              onChange={(e) => setQuantity(Math.min(MAX_QUANTITY, Math.max(1, Math.trunc(Number(e.target.value)) || 1)))} />
-          </div>
-          <div>
-            <label htmlFor="notes" className="small">Notes (optional)</label>
-            <textarea id="notes" rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)}
+          <Grid columns={{ minWidth: 160, repeat: "fit" }} gap={4}>
+            <NumberInput label="How many" min={1} max={MAX_QUANTITY} value={quantity}
+              onChange={(n) => setQuantity(Math.min(MAX_QUANTITY, Math.max(1, Math.trunc(n) || 1)))} />
+            <TextArea label="Notes" isOptional rows={2} maxLength={1000} value={notes} onChange={(v) => setNotes(v)}
               placeholder="e.g. lid in white, base in black; needs to be strong; scale to 120 mm tall" />
-          </div>
-        </div>
+          </Grid>
 
-        {estQuote && (
-          <div className="alert ok small">Rough estimate: about <strong>{aud(estQuote.total_cents)}</strong> including ${PRINT_PRICING.postage.toFixed(2)} postage for {quantity} ({Math.round(estQuote.grams_each)} g each, ~{hours(est!.seconds)} each). Your real quote comes from slicing, usually within the hour while our printer PC is on.</div>
-        )}
-        {file && !mesh && <p className="muted small">We&apos;ll price this file once it&apos;s sliced.</p>}
-        {err && <div className="alert err small">{err}</div>}
-        <button className="btn" style={{ width: "100%", marginTop: 14 }} disabled={!file || busy !== null} onClick={submit}>
-          {busy === "new" ? <><span className="spin" /> Uploading…</> : "Upload and get my quote"}
-        </button>
-        <p className="muted small" style={{ marginBottom: 0 }}>Prices in AUD. Printing starts at ${PRINT_PRICING.minimumOrder.toFixed(2)}, plus ${PRINT_PRICING.postage.toFixed(2)} flat postage anywhere in Australia. You only pay after you see the quote.</p>
-      </div>
+          {estQuote && (
+            <Banner status="success" title={`Rough estimate: about ${aud(estQuote.total_cents)}`}
+              description={`Includes $${PRINT_PRICING.postage.toFixed(2)} postage for ${quantity} (${Math.round(estQuote.grams_each)} g each, ~${hours(est!.seconds)} each). Your real quote comes from slicing, usually within the hour while our printer PC is on.`} />
+          )}
+          {file && !mesh && <Text type="supporting" color="secondary">We&apos;ll price this file once it&apos;s sliced.</Text>}
+          {err && <Banner status="error" title={err} />}
+          <Button label={busy === "new" ? "Uploading…" : "Upload and get my quote"} variant="primary" size="lg" width="100%"
+            isLoading={busy === "new"} isDisabled={!file || (busy !== null && busy !== "new")} onClick={submit} />
+          <Text type="supporting" color="secondary">Prices in AUD. Printing starts at ${PRINT_PRICING.minimumOrder.toFixed(2)}, plus ${PRINT_PRICING.postage.toFixed(2)} flat postage anywhere in Australia. You only pay after you see the quote.</Text>
+        </VStack>
+      </Card>
 
-      {orders.length > 0 && <h2 style={{ margin: "10px 0 0" }}>Your print orders</h2>}
+      {orders.length > 0 && <Heading level={2}>Your print orders</Heading>}
       {orders.map((o) => {
-        const [label, tone] = STATUS[o.status] ?? [o.status, ""];
+        const [label, tone] = STATUS[o.status] ?? [o.status, "neutral" as Tone];
         return (
-          <div className="card" key={o.id}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "start" }}>
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <h3 style={{ overflowWrap: "anywhere" }}>{o.file_name}</h3>
-                <div className="muted small">{o.quantity} × PETG in {o.colours.join(", ")} · ordered {new Date(o.created_at).toLocaleString("en-AU")}</div>
-              </div>
-              <span className={`badge ${tone}`}>{o.status === "quoting" && <span className="spin" style={{ width: 10, height: 10, marginRight: 6 }} />}{label}</span>
-            </div>
-            {o.notes && <p className="small" style={{ overflowWrap: "anywhere" }}>Your notes: {o.notes}</p>}
-            {o.status === "quoting" && o.est_cents && <p className="muted small">Rough estimate {aud(o.est_cents)}. Your exact quote appears here once it&apos;s sliced.</p>}
-            {o.price_cents && o.sliced_grams && o.sliced_seconds && (
-              <div className="row" style={{ borderBottom: 0, paddingBottom: 0 }}>
-                <div className="small">{Math.round(o.sliced_grams)} g of PETG and {hours(o.sliced_seconds)} of printing per copy{o.plates && o.plates > 1 ? ` (${o.plates} plates)` : ""} · includes ${PRINT_PRICING.postage.toFixed(2)} postage</div>
-                <div style={{ fontSize: 26, fontWeight: 800 }}>{aud(o.price_cents)}</div>
-              </div>
-            )}
-            {o.shop_note && <div className="alert ok small">Note from us: {o.shop_note}</div>}
-            <div style={{ display: "flex", gap: 10, marginTop: 14, flexWrap: "wrap" }}>
-              {o.status === "quoted" && <button className="btn sm" disabled={busy !== null} onClick={() => pay(o.id)}>{busy === o.id ? <><span className="spin" /> Opening checkout…</> : `Accept and pay ${aud(o.price_cents ?? 0)}`}</button>}
-              {["quoting", "review", "quoted"].includes(o.status) && <button className="btn ghost sm" disabled={busy !== null} onClick={() => cancel(o.id)}>Cancel</button>}
-            </div>
-          </div>
+          <Card padding={5} key={o.id}>
+            <VStack gap={3}>
+              <HStack gap={3} hAlign="between" vAlign="start" wrap="wrap">
+                <VStack gap={1} style={{ minWidth: 0, flex: 1 }}>
+                  <Heading level={3} wordBreak="break-word">{o.file_name}</Heading>
+                  <Text type="supporting" color="secondary">{o.quantity} × PETG in {o.colours.join(", ")} · ordered {new Date(o.created_at).toLocaleString("en-AU")}</Text>
+                </VStack>
+                <Badge variant={tone} label={label} icon={o.status === "quoting" ? <Spinner size="sm" shade="inherit" /> : undefined} />
+              </HStack>
+              {o.notes && <Text type="supporting" wordBreak="break-word">Your notes: {o.notes}</Text>}
+              {o.status === "quoting" && o.est_cents && <Text type="supporting" color="secondary">Rough estimate {aud(o.est_cents)}. Your exact quote appears here once it&apos;s sliced.</Text>}
+              {o.price_cents && o.sliced_grams && o.sliced_seconds && (
+                <HStack gap={3} hAlign="between" vAlign="center" wrap="wrap">
+                  <Text type="supporting" color="secondary">{Math.round(o.sliced_grams)} g of PETG and {hours(o.sliced_seconds)} of printing per copy{o.plates && o.plates > 1 ? ` (${o.plates} plates)` : ""} · includes ${PRINT_PRICING.postage.toFixed(2)} postage</Text>
+                  <Text type="display-3">{aud(o.price_cents)}</Text>
+                </HStack>
+              )}
+              {o.shop_note && <Banner status="info" title={`Note from us: ${o.shop_note}`} />}
+              {(o.status === "quoted" || ["quoting", "review", "quoted"].includes(o.status)) && (
+                <HStack gap={2} wrap="wrap">
+                  {o.status === "quoted" && <Button size="sm" variant="primary" isLoading={busy === o.id} isDisabled={busy !== null && busy !== o.id}
+                    label={`Accept and pay ${aud(o.price_cents ?? 0)}`} onClick={() => pay(o.id)} />}
+                  {["quoting", "review", "quoted"].includes(o.status) && <Button size="sm" variant="ghost" label="Cancel" isDisabled={busy !== null} onClick={() => cancel(o.id)} />}
+                </HStack>
+              )}
+            </VStack>
+          </Card>
         );
       })}
-    </div>
+    </VStack>
   );
 }
