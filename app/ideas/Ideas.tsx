@@ -13,19 +13,53 @@ type Err = { msg: string; upgrade?: boolean } | null;
 
 const DESIGNER_LABEL: Record<string, string> = { new: "Sent to our designers", in_progress: "Designer working on it", done: "Designer finished" };
 const busyStatus = (s: string) => s === "processing" || s === "pending";
-// Only AI generations ("processing") finish within minutes; queued ideas ("pending") wait for a designer.
-const pollStatus = (s: string) => s === "processing";
+const pollStatus = busyStatus;
 
-function Status({ g, working }: { g: Rev; working?: boolean }) {
-  if (g.status === "succeeded") return <a className="btn sm" href={`/api/generations/${g.id}/download`}>Download</a>;
+function Status({ g, requestId, working }: { g: Rev; requestId: string; working?: boolean }) {
+  if (g.status === "succeeded") return (
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <Link className="btn sm" href={`/ideas/${requestId}?v=${g.revision}`}>View and print</Link>
+      <a className="btn ghost sm" href={`/api/generations/${g.id}/download`}>Download</a>
+    </div>
+  );
   if (g.status === "failed") return <span className="badge bad">Failed · not counted</span>;
   if (g.status === "pending") return working
     ? <span className="badge ok"><span className="spin" style={{ width: 10, height: 10 }} /> Processing</span>
-    : <span className="badge">In the design queue</span>;
+    : <span className="badge">Being designed</span>;
   return <span className="badge"><span className="spin" style={{ width: 10, height: 10 }} /> Designing</span>;
 }
 
-export default function Ideas({ initial, outOfFree }: { initial: DesignRequest[]; outOfFree: boolean }) {
+const two = (n: number) => String(n).padStart(2, "0");
+function clock(ms: number) {
+  const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
+}
+
+/** Counts down to when a new design is usually ready. The card flips to "View and print" by itself when it lands. */
+function Countdown({ since, etaMinutes, working }: { since: string; etaMinutes: number; working: boolean }) {
+  const start = new Date(since).getTime(), total = etaMinutes * 60_000;
+  // Starts from `since` so the server and browser render the same thing, then ticks every second.
+  const [now, setNow] = useState(start);
+  useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const left = start + total - now, late = left <= 0;
+  const pct = Math.min(100, Math.max(0, ((now - start) / total) * 100));
+  return (
+    <div className="timer" role="status">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <strong>{late ? "Almost there" : working ? "Our designer is on it" : "Your design is on its way"}</strong>
+        <span className="clock" aria-live="off">{late ? "any minute" : clock(left)}</span>
+      </div>
+      <div className="meter" style={{ margin: 0 }}><i style={{ width: `${late ? 100 : pct}%`, opacity: late ? 0.5 : 1 }} /></div>
+      <span className="muted small">
+        {late
+          ? "This one is taking a little longer than usual. Keep this page open: it updates by itself, and your design stays saved here."
+          : `Usually ready within ${etaMinutes} minutes. When the timer finishes you can watch it print in 3D, pick colours and send it to our printer.`}
+      </span>
+    </div>
+  );
+}
+
+export default function Ideas({ initial, outOfFree, etaMinutes }: { initial: DesignRequest[]; outOfFree: boolean; etaMinutes: number }) {
   const [reqs, setReqs] = useState(initial);
   const [idea, setIdea] = useState("");
   const [busy, setBusy] = useState<string | null>(null); // "new" or a request id
@@ -55,8 +89,12 @@ export default function Ideas({ initial, outOfFree }: { initial: DesignRequest[]
         const r = await fetch(`/api/generations/${g.id}`); const d = await r.json().catch(() => ({}));
         if (d.status) updates.set(g.id, d.status);
       }));
-      setReqs((cur) => cur.map((r) => ({ ...r, generations: r.generations.map((g) => ({ ...g, status: updates.get(g.id) ?? g.status })) })));
-    }, 6000);
+      setReqs((cur) => cur.map((r) => ({
+        ...r,
+        designer_status: r.generations.some((g) => updates.get(g.id) === "succeeded") ? "done" : r.designer_status,
+        generations: r.generations.map((g) => ({ ...g, status: updates.get(g.id) ?? g.status })),
+      })));
+    }, pending.some((g) => g.status === "processing") ? 6000 : 20000);
     return () => clearTimeout(t);
   }, [reqs]);
 
@@ -83,7 +121,7 @@ export default function Ideas({ initial, outOfFree }: { initial: DesignRequest[]
         <label htmlFor="idea"><h3>What should we design?</h3></label>
         <textarea id="idea" rows={4} maxLength={600} value={idea} onChange={(e) => setIdea(e.target.value)}
           placeholder="A wall hook shaped like a sleeping cat, flat back, two screw holes" />
-        <p className="muted small">Mention the style (low-poly, realistic, cartoon), rough size, and anything that helps printing, like a flat base. Each idea is saved here so you can come back and change it. Our designer works through new ideas every day, and your file appears here when it&apos;s ready.</p>
+        <p className="muted small">Mention the style (low-poly, realistic, cartoon), rough size, and anything that helps printing, like a flat base. Each idea is saved here so you can come back and change it. A timer shows when your design will be ready. Then you can watch it print in 3D, pick colours and send it to our printer.</p>
         {err && <div className="alert warn small">{err.msg} {err.upgrade && <Link href="/pricing">Go unlimited for $5 AUD/month →</Link>}</div>}
         <button className="btn" style={{ width: "100%", marginTop: 14 }} disabled={busy !== null || idea.trim().length < 3}
           onClick={async () => { if (await send(idea.trim())) setIdea(""); }}>
@@ -102,8 +140,9 @@ export default function Ideas({ initial, outOfFree }: { initial: DesignRequest[]
                 <h3 style={{ overflowWrap: "anywhere" }}>{r.title}</h3>
                 <div className="muted small">Version {r.revision_count} · updated {new Date(r.updated_at).toLocaleString("en-AU")} · <span className="badge">{DESIGNER_LABEL[r.designer_status] ?? r.designer_status}</span></div>
               </div>
-              {latest && <Status g={latest} working={r.designer_status === "in_progress"} />}
+              {latest && <Status g={latest} requestId={r.id} working={r.designer_status === "in_progress"} />}
             </div>
+            {latest && busyStatus(latest.status) && <Countdown since={latest.created_at} etaMinutes={etaMinutes} working={r.designer_status === "in_progress"} />}
             {r.designer_note && <div className="alert ok small">Note from our designer: {r.designer_note}</div>}
 
             {editing?.id === r.id ? (
@@ -132,7 +171,7 @@ export default function Ideas({ initial, outOfFree }: { initial: DesignRequest[]
                       <div className="small" style={{ overflowWrap: "anywhere" }}>v{g.revision}: {g.prompt}</div>
                       <div className="muted small">{new Date(g.created_at).toLocaleString("en-AU")}</div>
                     </div>
-                    <Status g={g} />
+                    <Status g={g} requestId={r.id} />
                   </div>
                 ))}
               </details>

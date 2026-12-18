@@ -18,6 +18,8 @@ export const serverEnv = {
   get designerApiKey() { return process.env.DESIGNER_API_KEY ?? ""; },
   /** Optional URL that receives every new idea and change as a signed POST. */
   get designerWebhookUrl() { return process.env.DESIGNER_WEBHOOK_URL ?? ""; },
+  /** Key the slicer on the shop PC uses for /api/slicer/*. Falls back to DESIGNER_API_KEY. */
+  get slicerApiKey() { return process.env.SLICER_API_KEY || process.env.DESIGNER_API_KEY || ""; },
 };
 
 /**
@@ -32,3 +34,5 @@ export const FREE_CHANGES_PER_DAY = 3;
 export const SUBSCRIBER_MONTHLY_MODELS = Math.max(0, Number(process.env.SUBSCRIBER_MONTHLY_MODELS ?? 0) || 0);
 /** "Today" for the free limit resets at midnight in this time zone. */
 export const QUOTA_TIMEZONE = process.env.QUOTA_TIMEZONE || "Australia/Sydney";
+/** How long a new idea usually takes to design, in minutes. Drives the countdown on "Your ideas". */
+export const DESIGN_ETA_MINUTES = Math.min(24 * 60, Math.max(5, Number(process.env.DESIGN_ETA_MINUTES ?? 30) || 30));

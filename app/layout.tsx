@@ -6,7 +6,7 @@ import { DESIGN_ENGINE } from "@/lib/env";
 
 export const metadata: Metadata = {
   title: "Filamint: new 3D models every day, and your ideas designed for print",
-  description: "See the 3D models we design every day, describe your own idea to get a print-ready design, and buy print files for $2 AUD.",
+  description: "See the 3D models we design every day, describe your own idea to get a print-ready design, watch it print in 3D, and send it to our printer.",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -18,6 +18,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <header className="nav"><div className="wrap">
           <Link href="/" className="logo">fila<span>mint</span></Link>
           <Link href="/ideas" className="link">Your ideas</Link>
+          <Link href="/print" className="link">Your prints</Link>
           {DESIGN_ENGINE === "meshy" && <Link href="/create" className="link hide-sm">Photo to 3D</Link>}
           <Link href="/store" className="link">Store</Link>
           <Link href="/pricing" className="link hide-sm">Pricing</Link>

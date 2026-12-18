@@ -6,7 +6,8 @@ Show the 3D models you design every day, turn customers' ideas into print-ready 
 - **Your ideas (`/ideas`):** customers describe an idea in a text box and get a generated design. Each idea is saved as its own request with every version kept, so they can come back and change it. Every new idea and change is passed to the 3D model designer project.
 - Sign in with Google or an emailed link (Supabase Auth)
 - **3 free designs or changes per user per day** (resets at midnight Sydney time), then **$5 AUD/month for unlimited** (Stripe subscription)
-- Store: downloadable print files at **$2 AUD each** (Stripe Checkout), uploaded by you on `/admin`
+- Store: downloadable print files, **free for now** (`STORE_FREE`, default on; set `STORE_FREE=false` to charge the stored price, $2 AUD each, through Stripe Checkout again), uploaded by you on `/admin`
+- **Idea to print:** after a customer sends an idea, a countdown shows when it should be ready (`DESIGN_ETA_MINUTES`, default 30). When the design lands, **View and print** (`/ideas/<id>`) shows it printing layer by layer on a Bambu build plate in 3D. The customer picks a PETG colour for each part and how many, sees a rough price, and presses **Send to print**, which creates a normal print order on **Your prints** (`/print`) for slicing, quoting and payment. Separate STL parts in a zip are laid out side by side in one STL for the slicer; a 3MF in the zip is sent as it is.
 - Hosting: Vercel Hobby (free) + Supabase Free + Stripe (no monthly fee, per-transaction fees only) + Meshy AI (generation credits)
 
 ## Setup (about 30 minutes)
@@ -16,6 +17,13 @@ Show the 3D models you design every day, turn customers' ideas into print-ready 
 2. SQL Editor → New query → paste all of `supabase/schema.sql` → Run. Then do the same with `supabase/002_ideas_and_daily_models.sql`. (Already set up? Just run the 002 file.)
 3. Project Settings → API: copy the **Project URL**, the **anon public** key and the **service_role** key.
 4. Authentication → URL Configuration: set Site URL to your Vercel URL and add `https://YOUR-SITE/auth/callback` to Redirect URLs.
+   Then Authentication → Emails (Templates): in both **Confirm signup** and **Magic Link**, replace the message with:
+   ```html
+   <h2>Sign in to Filamint</h2>
+   <p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">Sign in to Filamint</a></p>
+   <p>Or type this code on the sign-in page: <strong>{{ .Token }}</strong></p>
+   ```
+   This makes email links work when opened on a different device or mail app than the one that asked for them.
 5. (Optional) Authentication → Providers → Google: enable it with a Google OAuth client. Email links work without this.
 6. (Recommended) Authentication → Attack Protection: turn on CAPTCHA (Cloudflare Turnstile is free) to stop people creating many accounts for free models.
 
@@ -59,6 +67,14 @@ curl -X POST https://YOUR-SITE/api/designer/models \
 ```
 Hide one again with `DELETE /api/designer/models?source_ref=fox-2026-12-08`.
 
+**Sell models in the Store.** Put a batch on sale at $2 AUD each and add them to the gallery in one go
+(`POST`/`PUT /api/designer/products` under the hood, same as /admin but with the designer key):
+```bash
+FILAMINT_URL=https://YOUR-SITE DESIGNER_API_KEY=... node scripts/designer/publish-store.mjs <folder> [--dry-run]
+```
+`<folder>` holds `manifest.json` (title, description, made_on, price_aud, file, preview per model) plus the zips and
+pictures it names. Progress is saved in `published.json`, so re-running only does what's left.
+
 **Pick up customer ideas.** Each idea is a request with its versions:
 ```bash
 curl "https://YOUR-SITE/api/designer/requests?since=2026-12-08T00:00:00Z" -H "Authorization: Bearer $DESIGNER_API_KEY"
@@ -83,6 +99,23 @@ node scripts/designer/sync-ideas.mjs ideas/        # one folder per idea + QUEUE
 node scripts/designer/upload-design.mjs <request-id> design.zip "Note to the customer"
 ```
 The upload goes straight to private storage, and the customer's newest version gets a Download button. To go back to instant AI models, set `DESIGN_ENGINE=meshy` and `MESHY_API_KEY`.
+
+### 3D Print as a Service (3DPAS, `/print`)
+Customers upload their own STL, 3MF or OBJ, pick up to 4 PETG colours, and get a quote from real slicing results.
+
+1. Run `supabase/003_print_orders.sql` in the Supabase SQL Editor (adds `print_orders` and the private `print-uploads` bucket).
+2. Optional: set `SLICER_API_KEY` in Vercel (else `DESIGNER_API_KEY` is used).
+3. On the PC with Bambu Studio, make a work folder with a `slicer.json`:
+   ```json
+   { "FILAMINT_URL": "https://YOUR-SITE", "SLICER_API_KEY": "...",
+     "BAMBU_STUDIO": "C:\\Program Files\\Bambu Studio\\bambu-studio.exe",
+     "SLICER_MACHINE": "C:\\...\\machine.json", "SLICER_PROCESS": "C:\\...\\process.json", "SLICER_FILAMENT": "C:\\...\\petg.json" }
+   ```
+   Check it with `node scripts/slicer/slice-orders.mjs --test some-model.stl`, then run `node scripts/slicer/slice-orders.mjs <work-folder>` on a schedule (e.g. Task Scheduler every 10 minutes).
+4. Each run downloads waiting orders, slices them headless, and posts grams and print time to `POST /api/slicer/jobs/<id>`. The server prices it and the customer sees "Accept and pay". Files that fail to slice go to `review`; quote them by hand with the same endpoint (`{"grams":..,"seconds":..}`).
+5. Paid orders: `GET /api/slicer/jobs?status=paid`. Move them on with `{"status":"printing"|"ready"|"shipped","note":"..."}`. The sliced `.gcode.3mf` is kept in `<work-folder>/<order-id>/`.
+
+**Price** (all in `lib/print-pricing.ts`): filament (grams × 1.15 waste × Jaycar slic3D PETG $17.95/kg) + electricity (hours × 0.15 kW × $0.30/kWh) + printer running cost ($0.50/print hour) + $4 handling per order + $1.50 per extra colour, then 50% markup, rounded up to 50c, minimum $12, then $10 flat postage (no markup on postage).
 
 ### Something not working?
 Open `https://YOUR-SITE/api/health`. It shows, as yes/no only, which environment variables are set and which database files have been run. In Vercel, check that each variable is ticked for **Preview** as well as **Production**, or preview links will show "Internal Server Error". After changing variables, redeploy.

@@ -9,7 +9,15 @@ import { serverEnv } from "./env";
  * - Optionally, each new idea/change is pushed to DESIGNER_WEBHOOK_URL as it happens.
  */
 export function designerAuthorized(req: Request): boolean {
-  const key = serverEnv.designerApiKey;
+  return bearerMatches(req, serverEnv.designerApiKey);
+}
+
+/** For the 3DPAS slicer on the shop PC (SLICER_API_KEY, or DESIGNER_API_KEY if that's unset). */
+export function slicerAuthorized(req: Request): boolean {
+  return bearerMatches(req, serverEnv.slicerApiKey);
+}
+
+function bearerMatches(req: Request, key: string): boolean {
   if (key.length < 24) return false; // feed is off until a strong key is set
   const got = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   const a = Buffer.from(got), b = Buffer.from(key);

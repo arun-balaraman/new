@@ -47,6 +47,7 @@ async function onCheckout(session: Stripe.Checkout.Session) {
     return;
   }
   if (session.mode !== "payment" || session.payment_status !== "paid") return;
+  if (session.metadata?.kind === "print_order") { await onPrintOrderPaid(session); return; }
   if (session.metadata?.kind !== "product") return;
   const userId = session.metadata.user_id;
   const productId = session.metadata.product_id;
@@ -61,6 +62,22 @@ async function onCheckout(session: Stripe.Checkout.Session) {
   const { error } = await db.from("purchases").upsert(
     { user_id: userId, product_id: productId, stripe_session_id: session.id, amount_cents: session.amount_total },
     { onConflict: "user_id,product_id", ignoreDuplicates: true });
+  if (error) throw new Error(error.message);
+}
+
+async function onPrintOrderPaid(session: Stripe.Checkout.Session) {
+  const orderId = session.metadata?.order_id, userId = session.metadata?.user_id;
+  if (!orderId || !userId) return;
+  const db = adminClient();
+  const { data: order } = await db.from("print_orders").select("id,user_id,status,price_cents,currency").eq("id", orderId).single();
+  if (!order || order.user_id !== userId) throw new Error("print order missing");
+  // A customer may cancel while a checkout tab is still open; if they then pay, the payment still counts.
+  if (order.status !== "quoted" && order.status !== "cancelled") return; // already paid (retry)
+  if ((session.amount_total ?? 0) < order.price_cents || session.currency !== order.currency) throw new Error("amount mismatch");
+  const { error } = await db.from("print_orders").update({
+    status: "paid", stripe_session_id: session.id, amount_paid_cents: session.amount_total,
+    paid_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+  }).eq("id", orderId).in("status", ["quoted", "cancelled"]);
   if (error) throw new Error(error.message);
 }
 
