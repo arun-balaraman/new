@@ -1,7 +1,14 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getUser, userClient } from "@/lib/supabase-server";
 import { UUID_RE } from "@/lib/security";
+import Page from "@/components/Page";
+import { VStack } from "@astryxdesign/core/VStack";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Banner } from "@astryxdesign/core/Banner";
 import DesignStudio from "./DesignStudio";
 
 export const dynamic = "force-dynamic";
@@ -26,22 +33,24 @@ export default async function DesignPage({ params, searchParams }: { params: Pro
   const newer = gen && gens[0] && gens[0].id !== gen.id && gens[0].status !== "failed";
 
   return (
-    <div className="wrap" style={{ padding: "40px 20px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "end", gap: 12, flexWrap: "wrap", marginBottom: 20 }}>
-        <div style={{ minWidth: 0 }}>
-          <div className="muted small">Your idea{gen ? ` · version ${gen.revision}` : ""}</div>
-          <h1 style={{ margin: "4px 0 0", overflowWrap: "anywhere" }}>{req.title}</h1>
-        </div>
-        <Link href="/ideas" className="btn ghost sm">← Your ideas</Link>
-      </div>
-      {req.designer_note && <div className="alert ok small">Note from our designer: {req.designer_note}</div>}
-      {newer && <div className="alert warn small">A newer version of this idea is being designed. This is the last finished one.</div>}
+    <Page gap={6}>
+      <HStack gap={3} hAlign="between" vAlign="end" wrap="wrap">
+        <VStack gap={1} style={{ minWidth: 0 }}>
+          <Text type="supporting" color="secondary">Your idea{gen ? ` · version ${gen.revision}` : ""}</Text>
+          <Heading level={1} wordBreak="break-word">{req.title}</Heading>
+        </VStack>
+        <Button href="/ideas" label="← Your ideas" variant="ghost" size="sm" />
+      </HStack>
+      {req.designer_note && <Banner status="success" title={`Note from our designer: ${req.designer_note}`} />}
+      {newer && <Banner status="warning" title="A newer version of this idea is being designed. This is the last finished one." />}
       {gen ? <DesignStudio generationId={gen.id} title={req.title} revision={gen.revision ?? 1} /> : (
-        <div className="card">
-          <p style={{ marginTop: 0 }}>Your design isn&apos;t ready yet. The countdown on Your ideas shows when to expect it.</p>
-          <Link href="/ideas" className="btn">See the countdown</Link>
-        </div>
+        <Card padding={6}>
+          <VStack gap={3} hAlign="start">
+            <Text>Your design isn&apos;t ready yet. The countdown on Your ideas shows when to expect it.</Text>
+            <Button href="/ideas" label="See the countdown" variant="primary" />
+          </VStack>
+        </Card>
       )}
-    </div>
+    </Page>
   );
 }

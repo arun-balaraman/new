@@ -1,6 +1,17 @@
 import { STORE_FREE } from "@/lib/store";
 import PayButton from "@/components/PayButton";
+import DownloadButton from "@/components/DownloadButton";
+import ModelCard from "@/components/ModelCard";
+import Notice from "@/components/Notice";
+import Page from "@/components/Page";
 import { adminClient, getUser } from "@/lib/supabase-server";
+import { VStack } from "@astryxdesign/core/VStack";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { Card } from "@astryxdesign/core/Card";
+import { Badge } from "@astryxdesign/core/Badge";
 
 export const dynamic = "force-dynamic";
 
@@ -18,26 +29,29 @@ export default async function Store({ searchParams }: { searchParams: Promise<{ 
   const previewUrl = (p: string) => db.storage.from("previews").getPublicUrl(p).data.publicUrl;
 
   return (
-    <div className="wrap" style={{ padding: "40px 20px" }}>
-      <h1 style={{ marginBottom: 4 }}>Print file store</h1>
-      <p className="muted">{STORE_FREE ? "Tested, ready-to-slice files. Free to download for now, no account needed." : "Tested, ready-to-slice files. $2 AUD each, yours to download whenever you like."}</p>
-      {bought && <div className="alert ok">Thanks! Your file will unlock as soon as payment confirms (usually a few seconds). Refresh if the button hasn&apos;t changed.</div>}
-      {!products?.length && <div className="card"><p className="muted">New files are coming soon.</p></div>}
-      <div className="grid">
+    <Page>
+      <VStack gap={2}>
+        <HStack gap={3} vAlign="center" wrap="wrap">
+          <Heading level={1}>Print file store</Heading>
+          {!!products?.length && <Badge label={`${products.length} files`} />}
+        </HStack>
+        <Text type="large" color="secondary">{STORE_FREE ? "Tested, ready-to-slice files. Free to download for now, no account needed." : "Tested, ready-to-slice files. $2 AUD each, yours to download whenever you like."}</Text>
+      </VStack>
+      {bought && <Notice tone="success">Thanks! Your file will unlock as soon as payment confirms (usually a few seconds). Refresh if the button hasn&apos;t changed.</Notice>}
+      {!products?.length && <Card variant="muted" padding={6}><Text color="secondary">New files are coming soon.</Text></Card>}
+      <Grid columns={{ minWidth: 250, repeat: "fill" }} gap={4}>
         {products?.map((p) => (
-          <div className="card product" key={p.id}>
-            {p.preview_path ? <img src={previewUrl(p.preview_path)} alt={p.title} loading="lazy" /> : <div className="thumb">🧩</div>}
-            <h3>{p.title}</h3>
-            {p.description && <p className="muted small">{p.description}</p>}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-              {STORE_FREE ? <span className="badge ok">Free</span> : <strong>${(p.price_cents / 100).toFixed(2)} AUD</strong>}
-              {STORE_FREE || owned.has(p.id)
-                ? <a className="btn sm" href={`/api/store/${p.id}/download`}>Download</a>
-                : <PayButton className="btn sm" endpoint="/api/checkout/product" body={{ productId: p.id }} label="Buy" />}
-            </div>
-          </div>
+          <ModelCard key={p.id} title={p.title} description={p.description} image={p.preview_path ? previewUrl(p.preview_path) : null}
+            footer={
+              <HStack gap={2} hAlign="between" vAlign="center">
+                {STORE_FREE ? <Badge variant="success" label="Free" /> : <Text weight="semibold">${(p.price_cents / 100).toFixed(2)} AUD</Text>}
+                {STORE_FREE || owned.has(p.id)
+                  ? <DownloadButton href={`/api/store/${p.id}/download`} />
+                  : <PayButton size="sm" endpoint="/api/checkout/product" body={{ productId: p.id }} label="Buy" />}
+              </HStack>
+            } />
         ))}
-      </div>
-    </div>
+      </Grid>
+    </Page>
   );
 }

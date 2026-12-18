@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Part } from "@/lib/design-file";
+import { Button } from "@astryxdesign/core/Button";
 
 const BED = 256; // mm, Bambu Lab build plate
 const LAYER = 0.2; // mm
@@ -183,8 +184,8 @@ export default function PrintPreview({ parts, colours, transparent, printSeconds
         {left && <span>LEFT <b>~{left}</b></span>}
       </div>
       <div className="stage-ctl">
-        <button className="btn ghost sm" onClick={() => { playing.current = !playing.current; setPlaying(playing.current); }}>{isPlaying ? "Pause" : "Play"}</button>
-        <button className="btn ghost sm" onClick={() => { restart.current(); playing.current = true; setPlaying(true); }}>Print again</button>
+        <Button size="sm" label={isPlaying ? "Pause" : "Play"} onClick={() => { playing.current = !playing.current; setPlaying(playing.current); }} />
+        <Button size="sm" label="Print again" onClick={() => { restart.current(); playing.current = true; setPlaying(true); }} />
       </div>
     </div>
   );
