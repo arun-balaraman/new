@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { browserClient } from "@/lib/supabase-browser";
 import { postJson } from "@/lib/fetchjson";
@@ -25,7 +26,7 @@ const BED_MM = 256; // Bambu Lab X1/P1/P2 series build plate
 const aud = (c: number) => `$${(c / 100).toFixed(2)}`;
 const hours = (s: number) => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 
-export default function PrintOrders({ initial }: { initial: PrintOrder[] }) {
+export default function PrintOrders({ initial, hasIdeas = false }: { initial: PrintOrder[]; hasIdeas?: boolean }) {
   const [orders, setOrders] = useState(initial);
   const [file, setFile] = useState<File | null>(null);
   const [mesh, setMesh] = useState<MeshStats | null>(null);
@@ -109,8 +110,44 @@ export default function PrintOrders({ initial }: { initial: PrintOrder[] }) {
 
   return (
     <div style={{ display: "grid", gap: 24 }}>
+      {orders.length === 0 && (
+        <div className="card">
+          <p style={{ marginTop: 0 }}>No prints yet. Open a finished design on Your ideas, pick colours and press Send to print.</p>
+          <Link href="/ideas" className="btn sm">Go to your ideas</Link>
+        </div>
+      )}
+      {orders.length > 0 && <h2 style={{ margin: 0 }}>Your print orders</h2>}
+      {orders.map((o) => {
+        const [label, tone] = STATUS[o.status] ?? [o.status, ""];
+        return (
+          <div className="card" key={o.id}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "start" }}>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <h3 style={{ overflowWrap: "anywhere" }}>{o.file_name}</h3>
+                <div className="muted small">{o.quantity} × PETG in {o.colours.join(", ")} · ordered {new Date(o.created_at).toLocaleString("en-AU")}</div>
+              </div>
+              <span className={`badge ${tone}`}>{o.status === "quoting" && <span className="spin" style={{ width: 10, height: 10, marginRight: 6 }} />}{label}</span>
+            </div>
+            {o.notes && <p className="small" style={{ overflowWrap: "anywhere" }}>Your notes: {o.notes}</p>}
+            {o.status === "quoting" && o.est_cents && <p className="muted small">Rough estimate {aud(o.est_cents)}. Your exact quote appears here once it&apos;s sliced.</p>}
+            {o.price_cents && o.sliced_grams && o.sliced_seconds && (
+              <div className="row" style={{ borderBottom: 0, paddingBottom: 0 }}>
+                <div className="small">{Math.round(o.sliced_grams)} g of PETG and {hours(o.sliced_seconds)} of printing per copy{o.plates && o.plates > 1 ? ` (${o.plates} plates)` : ""} · includes ${PRINT_PRICING.postage.toFixed(2)} postage</div>
+                <div style={{ fontSize: 26, fontWeight: 800 }}>{aud(o.price_cents)}</div>
+              </div>
+            )}
+            {o.shop_note && <div className="alert ok small">Note from us: {o.shop_note}</div>}
+            <div style={{ display: "flex", gap: 10, marginTop: 14, flexWrap: "wrap" }}>
+              {o.status === "quoted" && <button className="btn sm" disabled={busy !== null} onClick={() => pay(o.id)}>{busy === o.id ? <><span className="spin" /> Opening checkout…</> : `Accept and pay ${aud(o.price_cents ?? 0)}`}</button>}
+              {["quoting", "review", "quoted"].includes(o.status) && <button className="btn ghost sm" disabled={busy !== null} onClick={() => cancel(o.id)}>Cancel</button>}
+            </div>
+          </div>
+        );
+      })}
+      <details open={orders.length === 0 && !hasIdeas}>
+        <summary style={{ cursor: "pointer", fontWeight: 650, marginBottom: 12 }}>Have your own 3D file? Upload it for a quote</summary>
       <div className="card">
-        <h3>Get a quote</h3>
+        <p className="muted small" style={{ marginTop: 0 }}>Made it yourself or found it online? Send us the file and we&apos;ll quote it the same way.</p>
         <label className="drop" style={{ display: "block" }}>
           <input type="file" accept=".stl,.3mf,.obj" style={{ display: "none" }} onChange={(e) => pick(e.target.files?.[0] ?? null)} />
           {file ? <><strong style={{ overflowWrap: "anywhere" }}>{file.name}</strong><div className="muted small">{(file.size / 1024 / 1024).toFixed(1)} MB · click to choose another</div></>
@@ -159,34 +196,7 @@ export default function PrintOrders({ initial }: { initial: PrintOrder[] }) {
         <p className="muted small" style={{ marginBottom: 0 }}>Prices in AUD. Printing starts at ${PRINT_PRICING.minimumOrder.toFixed(2)}, plus ${PRINT_PRICING.postage.toFixed(2)} flat postage anywhere in Australia. You only pay after you see the quote.</p>
       </div>
 
-      {orders.length > 0 && <h2 style={{ margin: "10px 0 0" }}>Your print orders</h2>}
-      {orders.map((o) => {
-        const [label, tone] = STATUS[o.status] ?? [o.status, ""];
-        return (
-          <div className="card" key={o.id}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "start" }}>
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <h3 style={{ overflowWrap: "anywhere" }}>{o.file_name}</h3>
-                <div className="muted small">{o.quantity} × PETG in {o.colours.join(", ")} · ordered {new Date(o.created_at).toLocaleString("en-AU")}</div>
-              </div>
-              <span className={`badge ${tone}`}>{o.status === "quoting" && <span className="spin" style={{ width: 10, height: 10, marginRight: 6 }} />}{label}</span>
-            </div>
-            {o.notes && <p className="small" style={{ overflowWrap: "anywhere" }}>Your notes: {o.notes}</p>}
-            {o.status === "quoting" && o.est_cents && <p className="muted small">Rough estimate {aud(o.est_cents)}. Your exact quote appears here once it&apos;s sliced.</p>}
-            {o.price_cents && o.sliced_grams && o.sliced_seconds && (
-              <div className="row" style={{ borderBottom: 0, paddingBottom: 0 }}>
-                <div className="small">{Math.round(o.sliced_grams)} g of PETG and {hours(o.sliced_seconds)} of printing per copy{o.plates && o.plates > 1 ? ` (${o.plates} plates)` : ""} · includes ${PRINT_PRICING.postage.toFixed(2)} postage</div>
-                <div style={{ fontSize: 26, fontWeight: 800 }}>{aud(o.price_cents)}</div>
-              </div>
-            )}
-            {o.shop_note && <div className="alert ok small">Note from us: {o.shop_note}</div>}
-            <div style={{ display: "flex", gap: 10, marginTop: 14, flexWrap: "wrap" }}>
-              {o.status === "quoted" && <button className="btn sm" disabled={busy !== null} onClick={() => pay(o.id)}>{busy === o.id ? <><span className="spin" /> Opening checkout…</> : `Accept and pay ${aud(o.price_cents ?? 0)}`}</button>}
-              {["quoting", "review", "quoted"].includes(o.status) && <button className="btn ghost sm" disabled={busy !== null} onClick={() => cancel(o.id)}>Cancel</button>}
-            </div>
-          </div>
-        );
-      })}
+      </details>
     </div>
   );
 }

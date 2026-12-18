@@ -4,9 +4,11 @@ import { serverEnv } from "@/lib/env";
 import { stripe } from "@/lib/stripe";
 import { jsonError, rateLimit, sameOrigin, UUID_RE } from "@/lib/security";
 import { ensureCustomer } from "@/lib/billing";
+import { STORE_FREE } from "@/lib/store";
 
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return jsonError("Bad origin", 403);
+  if (STORE_FREE) return jsonError("Store files are free right now: just press Download", 409);
   const user = await getUser();
   if (!user) return jsonError("Please sign in", 401);
   if (!(await rateLimit(`checkout:${user.id}`, 10, 600))) return jsonError("Too many requests", 429);
