@@ -2,11 +2,6 @@
 import { useEffect, useState } from "react";
 import { browserClient } from "@/lib/supabase-browser";
 import { safeNext } from "@/lib/safe-next";
-import { Card } from "@astryxdesign/core/Card";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Spinner } from "@astryxdesign/core/Spinner";
-import Page from "@/components/Page";
 
 // Email sign-in links land here with the session in the #hash (implicit flow).
 // Unlike the PKCE "code" flow, this works in any browser or mail app, not only the one
@@ -34,13 +29,11 @@ export default function Finish() {
     });
   }, []);
   return (
-    <Page width={480}>
-      <Card padding={8} elevation="med">
-        <HStack gap={3} vAlign="center">
-          {!failed && <Spinner size="lg" />}
-          <Heading level={1}>{failed ? "Sign-in link didn't work" : "Signing you in…"}</Heading>
-        </HStack>
-      </Card>
-    </Page>
+    <div className="wrap" style={{ maxWidth: 440, padding: "70px 20px" }}>
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>{failed ? "Sign-in link didn't work" : "Signing you in…"}</h2>
+        {!failed && <span className="spin" />}
+      </div>
+    </div>
   );
 }

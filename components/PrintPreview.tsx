@@ -7,10 +7,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { HStack } from "@astryxdesign/core/HStack";
-import { VStack } from "@astryxdesign/core/VStack";
-import { Text } from "@astryxdesign/core/Text";
-import { Button } from "@astryxdesign/core/Button";
 import type { Part } from "@/lib/design-file";
 
 const BED = 256; // mm, Bambu Lab build plate
@@ -64,8 +60,8 @@ export default function PrintPreview({ parts, colours, transparent, printSeconds
     scene.add(sun);
 
     // Build plate: textured PEI look with a grid, at real size.
-    const hot = new THREE.Color(css("--color-accent", "#e2551b"));
-    const ink = new THREE.Color(css("--color-text-primary", "#14171c"));
+    const hot = new THREE.Color(css("--mint", "#3ee6b0"));
+    const ink = new THREE.Color("#2a3341");
     const plateTex = (() => {
       const c = document.createElement("canvas"); c.width = c.height = 256;
       const g = c.getContext("2d")!; g.fillStyle = "#fff"; g.fillRect(0, 0, 256, 256);
@@ -88,7 +84,7 @@ export default function PrintPreview({ parts, colours, transparent, printSeconds
           .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.0)).y;");
         sh.fragmentShader = sh.fragmentShader
           .replace("#include <common>", "#include <common>\nvarying float vWY;\nuniform float uCut;\nuniform vec3 uHot;\nuniform float uLayer;")
-          .replace("#include <color_fragment>", "#include <color_fragment>\nfloat lf = fract(vWY / uLayer);\ndiffuseColor.rgb *= 0.84 + 0.16 * sin(lf * 3.14159);\nif (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, uHot, 0.55);")
+          .replace("#include <color_fragment>", "#include <color_fragment>\nfloat lf = fract(vWY / uLayer);\ndiffuseColor.rgb *= 0.84 + 0.16 * sin(lf * 3.14159);\nif (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb * 0.7, uHot, 0.6 * smoothstep(uCut - uLayer * 12.0, uCut, vWY));")
           .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uHot * smoothstep(uCut - uLayer * 4.0, uCut, vWY) * 0.8 * step(vWY, uCut);");
       };
       return m;
@@ -177,18 +173,19 @@ export default function PrintPreview({ parts, colours, transparent, printSeconds
 
   const left = printSeconds && !ro.done && ro.layers ? fmtLeft(printSeconds * (1 - ro.layer / ro.layers)) : null;
   return (
-    <VStack gap={3}>
-      <canvas ref={canvas} className="fm-stage" aria-label="Your design printing layer by layer on our build plate. Drag to turn it." />
-      <HStack gap={3} hAlign="between" vAlign="center" wrap="wrap">
-        <Text type="code" color="secondary">
-          {ro.done ? `Finished · ${ro.layers} layers · ${ro.z.toFixed(1)} mm tall` : `Layer ${ro.layer} / ${ro.layers} · Z ${ro.z.toFixed(2)} mm${left ? ` · about ${left} left` : ""}`}
-        </Text>
-        <HStack gap={2}>
-          <Button size="sm" variant="secondary" label={isPlaying ? "Pause" : "Play"}
-            onClick={() => { playing.current = !playing.current; setPlaying(playing.current); }} />
-          <Button size="sm" variant="ghost" label="Print again" onClick={() => { restart.current(); playing.current = true; setPlaying(true); }} />
-        </HStack>
-      </HStack>
-    </VStack>
+    <div className="stage">
+      <canvas ref={canvas} aria-label="Your design printing layer by layer on our build plate. Drag to turn it." />
+      <div className="stage-tag"><i />{ro.done ? "Finished" : isPlaying ? "Printing now · Bambu Lab" : "Paused"}</div>
+      <div className="readout">
+        <span>LAYER <b>{ro.layer} / {ro.layers}</b></span>
+        <span>Z <b>{ro.z.toFixed(2)} mm</b></span>
+        <span>LAYER H <b>{LAYER.toFixed(2)} mm</b></span>
+        {left && <span>LEFT <b>~{left}</b></span>}
+      </div>
+      <div className="stage-ctl">
+        <button className="btn ghost sm" onClick={() => { playing.current = !playing.current; setPlaying(playing.current); }}>{isPlaying ? "Pause" : "Play"}</button>
+        <button className="btn ghost sm" onClick={() => { restart.current(); playing.current = true; setPlaying(true); }}>Print again</button>
+      </div>
+    </div>
   );
 }

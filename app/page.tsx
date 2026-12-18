@@ -1,18 +1,6 @@
+import Link from "next/link";
 import { adminClient } from "@/lib/supabase-server";
 import { FREE_CHANGES_PER_DAY } from "@/lib/env";
-import { STORE_FREE } from "@/lib/store";
-import { VStack } from "@astryxdesign/core/VStack";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Grid } from "@astryxdesign/core/Grid";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Text } from "@astryxdesign/core/Text";
-import { Button } from "@astryxdesign/core/Button";
-import { Badge } from "@astryxdesign/core/Badge";
-import { Card } from "@astryxdesign/core/Card";
-import { ClickableCard } from "@astryxdesign/core/ClickableCard";
-import { Link } from "@astryxdesign/core/Link";
-import Page from "@/components/Page";
-import ModelCard from "@/components/ModelCard";
 
 export const dynamic = "force-dynamic";
 
@@ -23,9 +11,11 @@ function dayLabel(iso: string) {
   return d.toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" });
 }
 
-const PATHS = [
-  { href: "/ideas", title: "Describe an idea", body: "Tell us what you want. A timer shows when your design will be ready, then you watch it print in 3D, pick colours and send it to our printer.", tag: `${FREE_CHANGES_PER_DAY} free a day` },
-  { href: "/store", title: "Download a print file", body: "Tested, ready-to-slice files from our designers.", tag: STORE_FREE ? "Free for now" : "$2 AUD each" },
+const HOW = [
+  ["Describe it", "Tell us what you want printed, in your own words. Rough size and style help."],
+  ["Watch the timer", "A countdown shows when your design will be ready. We design every idea by hand."],
+  ["See it print", "Your design prints layer by layer on screen. Turn it around and pick a colour for each part."],
+  ["Send it to print", "One button sends it to our Bambu Lab printer. You get an exact quote before you pay."],
 ];
 
 export default async function Home() {
@@ -48,64 +38,46 @@ export default async function Home() {
   models.forEach((m) => days.set(m.made_on, [...(days.get(m.made_on) ?? []), m]));
 
   return (
-    <Page gap={10}>
-      <Card variant="muted" padding={8}>
-        <VStack gap={6} hAlign="center">
-          <Badge variant="success" label="New models every day" />
-          <VStack gap={3} hAlign="center">
-            <Heading level={1} type="display-2" justify="center" textWrap="balance">
-              Fresh <span className="fm-accent">3D models</span>, designed every day.
-            </Heading>
-            <Text type="large" color="secondary" justify="center" textWrap="balance">
-              Everything our designers made recently. Like something? Grab the print file. Have your own idea? Describe it, watch your design print on screen, then send it to our printer.
-            </Text>
-          </VStack>
-          <HStack gap={3} wrap="wrap" hAlign="center">
-            <Button href="/ideas" label="Turn your idea into a design" variant="primary" size="lg" />
-            <Button href="/store" label="Browse print files" variant="secondary" size="lg" />
-          </HStack>
-          <Text type="supporting" color="secondary" justify="center">
-            {FREE_CHANGES_PER_DAY} free designs or changes every day · unlimited for $5 AUD/month
-          </Text>
-        </VStack>
-      </Card>
+    <div className="wrap">
+      <section className="hero" style={{ padding: "60px 0 30px" }}>
+        <h1>Fresh <em>3D models</em>, designed every day.</h1>
+        <p>Everything our designers made recently. Like something? Grab the print file. Have your own idea? Describe it, watch your design print on screen, then send it to our printer.</p>
+        <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+          <Link href="/ideas" className="btn">Turn your idea into a design</Link>
+          <Link href="/store" className="btn ghost">Browse print files</Link>
+        </div>
+        <p className="muted small" style={{ marginTop: 14 }}>{FREE_CHANGES_PER_DAY} free designs or changes every day · unlimited for $5 AUD/month</p>
+      </section>
 
-      <Grid columns={{ minWidth: 260, repeat: "fit" }} gap={4}>
-        {PATHS.map((p) => (
-          <ClickableCard key={p.href} href={p.href} label={p.title} padding={5}>
-            <VStack gap={2}>
-              <HStack gap={2} hAlign="between" vAlign="center" wrap="wrap">
-                <Text as="h3" type="large" weight="semibold">{p.title}</Text>
-                <Badge label={p.tag} variant="green" />
-              </HStack>
-              <Text color="secondary">{p.body}</Text>
-            </VStack>
-          </ClickableCard>
-        ))}
-      </Grid>
+      <section className="section" style={{ paddingTop: 10 }}>
+        <div className="grid steps">
+          {HOW.map(([t, d], i) => (
+            <div className="card" key={t}><div className="num">{String(i + 1).padStart(2, "0")}</div><h3>{t}</h3><p className="muted small" style={{ margin: 0 }}>{d}</p></div>
+          ))}
+        </div>
+      </section>
 
       {!models.length && (
-        <Card variant="muted" padding={6}>
-          <Text color="secondary" justify="center" display="block">
-            Today&apos;s models are on their way. Check back soon, or <Link href="/ideas">describe your own idea</Link>.
-          </Text>
-        </Card>
+        <section className="section"><div className="card" style={{ textAlign: "center" }}>
+          <p className="muted">Today&apos;s models are on their way. Check back soon, or <Link href="/ideas">describe your own idea</Link>.</p>
+        </div></section>
       )}
 
       {[...days.entries()].map(([day, list]) => (
-        <VStack gap={4} key={day}>
-          <HStack gap={2} vAlign="center" wrap="wrap">
-            <Heading level={2}>{dayLabel(day)}</Heading>
-            <Badge label={`${list.length} model${list.length === 1 ? "" : "s"}`} />
-          </HStack>
-          <Grid columns={{ minWidth: 250, repeat: "fill" }} gap={4}>
+        <section className="section" key={day} style={{ paddingTop: 20, paddingBottom: 20 }}>
+          <h2 style={{ fontSize: 22 }}>{dayLabel(day)} <span className="muted small" style={{ fontWeight: 500 }}>· {list.length} model{list.length === 1 ? "" : "s"}</span></h2>
+          <div className="grid">
             {list.map((m) => (
-              <ModelCard key={m.id} title={m.title} description={m.description} image={img(m.preview_path)}
-                footer={m.product_id ? <Button href="/store" label="Get the print file" variant="primary" size="sm" /> : null} />
+              <div className="card product" key={m.id}>
+                <img src={img(m.preview_path)} alt={m.title} loading="lazy" />
+                <h3>{m.title}</h3>
+                {m.description && <p className="muted small">{m.description}</p>}
+                {m.product_id && <Link className="btn sm" href="/store">Get the print file</Link>}
+              </div>
             ))}
-          </Grid>
-        </VStack>
+          </div>
+        </section>
       ))}
-    </Page>
+    </div>
   );
 }
