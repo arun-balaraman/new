@@ -14,7 +14,7 @@ import SiteNav from "@/components/SiteNav";
 
 export const metadata: Metadata = {
   title: "Filamint: new 3D models every day, and your ideas designed for print",
-  description: "See the 3D models we design every day, describe your own idea to get a print-ready design, and buy print files for $2 AUD.",
+  description: "See the 3D models we design every day, describe your own idea to get a print-ready design, watch it print in 3D, and send it to our printer.",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -36,7 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <Text type="supporting" color="secondary">© {new Date().getFullYear()} Filamint · Prices in AUD incl. GST where applicable</Text>
                   <Link href="/pricing" type="supporting">Pricing</Link>
                   <Link href="/store" type="supporting">Store</Link>
-                  <Link href="/print" type="supporting">Print service</Link>
+                  <Link href="/print" type="supporting">Your prints</Link>
                 </HStack>
               </Center>
             </VStack>

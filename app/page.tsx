@@ -1,5 +1,6 @@
 import { adminClient } from "@/lib/supabase-server";
 import { FREE_CHANGES_PER_DAY } from "@/lib/env";
+import { STORE_FREE } from "@/lib/store";
 import { VStack } from "@astryxdesign/core/VStack";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Grid } from "@astryxdesign/core/Grid";
@@ -23,9 +24,8 @@ function dayLabel(iso: string) {
 }
 
 const PATHS = [
-  { href: "/ideas", title: "Describe an idea", body: "Tell us what you want to print. We design it, and you can ask for changes.", tag: `${FREE_CHANGES_PER_DAY} free a day` },
-  { href: "/store", title: "Buy a print file", body: "Tested, ready-to-slice files from our designers.", tag: "$2 AUD each" },
-  { href: "/print", title: "Get it printed", body: "Send us your model and we print it in PETG on a Bambu Lab printer.", tag: "Quote from your file" },
+  { href: "/ideas", title: "Describe an idea", body: "Tell us what you want. A timer shows when your design will be ready, then you watch it print in 3D, pick colours and send it to our printer.", tag: `${FREE_CHANGES_PER_DAY} free a day` },
+  { href: "/store", title: "Download a print file", body: "Tested, ready-to-slice files from our designers.", tag: STORE_FREE ? "Free for now" : "$2 AUD each" },
 ];
 
 export default async function Home() {
@@ -57,7 +57,7 @@ export default async function Home() {
               Fresh <span className="fm-accent">3D models</span>, designed every day.
             </Heading>
             <Text type="large" color="secondary" justify="center" textWrap="balance">
-              Everything our designers made recently. Like something? Grab the print file. Have your own idea? Describe it and we&apos;ll design it.
+              Everything our designers made recently. Like something? Grab the print file. Have your own idea? Describe it, watch your design print on screen, then send it to our printer.
             </Text>
           </VStack>
           <HStack gap={3} wrap="wrap" hAlign="center">

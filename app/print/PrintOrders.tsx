@@ -17,7 +17,8 @@ import { TextArea } from "@astryxdesign/core/TextArea";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Spinner } from "@astryxdesign/core/Spinner";
-import { estimateFromMesh, quotePrint, MAX_COLOURS, MAX_PRINT_FILE_MB, MAX_QUANTITY, PETG_COLOURS, PRINT_PRICING } from "@/lib/print-pricing";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
+import { estimateFromMesh, quotePrint, MAX_COLOURS, MAX_PRINT_FILE_MB, MAX_QUANTITY, PETG_COLOURS, PETG_HEX, PRINT_PRICING } from "@/lib/print-pricing";
 
 export type PrintOrder = {
   id: string; file_name: string; colours: string[]; quantity: number; notes: string | null;
@@ -26,10 +27,7 @@ export type PrintOrder = {
   price_cents: number | null; quoted_at: string | null; paid_at: string | null; created_at: string; updated_at: string;
 };
 
-const SWATCH: Record<string, string> = {
-  Black: "#111", White: "#f4f4f4", Grey: "#8a8f98", Red: "#d33", Blue: "#2f6fe0", Green: "#2a9d55",
-  Yellow: "#f2c200", Orange: "#f07a1a", Brown: "#7a4b2a", Transparent: "linear-gradient(135deg,#ffffff22,#ffffff88)",
-};
+const SWATCH = PETG_HEX;
 type Tone = "neutral" | "info" | "success" | "error";
 const STATUS: Record<string, [string, Tone]> = {
   quoting: ["Slicing your model", "neutral"], review: ["We're checking your file", "info"], quoted: ["Quote ready", "success"],
@@ -43,7 +41,7 @@ const BED_MM = 256; // Bambu Lab X1/P1/P2 series build plate
 const aud = (c: number) => `$${(c / 100).toFixed(2)}`;
 const hours = (s: number) => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 
-export default function PrintOrders({ initial }: { initial: PrintOrder[] }) {
+export default function PrintOrders({ initial, hasIdeas = false }: { initial: PrintOrder[]; hasIdeas?: boolean }) {
   const [orders, setOrders] = useState(initial);
   const [file, setFile] = useState<File | null>(null);
   const [mesh, setMesh] = useState<MeshStats | null>(null);
@@ -128,9 +126,50 @@ export default function PrintOrders({ initial }: { initial: PrintOrder[] }) {
 
   return (
     <VStack gap={6}>
+      {orders.length === 0 && (
+        <Card padding={6} variant="muted">
+          <VStack gap={3}>
+            <Text>No prints yet. Open a finished design on Your ideas, pick colours and press Send to print.</Text>
+            <HStack gap={2}><Button href="/ideas" label="Go to your ideas" variant="primary" size="sm" /></HStack>
+          </VStack>
+        </Card>
+      )}
+      {orders.map((o) => {
+        const [label, tone] = STATUS[o.status] ?? [o.status, "neutral" as Tone];
+        return (
+          <Card padding={5} key={o.id}>
+            <VStack gap={3}>
+              <HStack gap={3} hAlign="between" vAlign="start" wrap="wrap">
+                <VStack gap={1} style={{ minWidth: 0, flex: 1 }}>
+                  <Heading level={3} wordBreak="break-word">{o.file_name}</Heading>
+                  <Text type="supporting" color="secondary">{o.quantity} × PETG in {o.colours.join(", ")} · ordered {new Date(o.created_at).toLocaleString("en-AU")}</Text>
+                </VStack>
+                <Badge variant={tone} label={label} icon={o.status === "quoting" ? <Spinner size="sm" shade="inherit" /> : undefined} />
+              </HStack>
+              {o.notes && <Text type="supporting" wordBreak="break-word">Your notes: {o.notes}</Text>}
+              {o.status === "quoting" && o.est_cents && <Text type="supporting" color="secondary">Rough estimate {aud(o.est_cents)}. Your exact quote appears here once it&apos;s sliced.</Text>}
+              {o.price_cents && o.sliced_grams && o.sliced_seconds && (
+                <HStack gap={3} hAlign="between" vAlign="center" wrap="wrap">
+                  <Text type="supporting" color="secondary">{Math.round(o.sliced_grams)} g of PETG and {hours(o.sliced_seconds)} of printing per copy{o.plates && o.plates > 1 ? ` (${o.plates} plates)` : ""} · includes ${PRINT_PRICING.postage.toFixed(2)} postage</Text>
+                  <Text type="display-3">{aud(o.price_cents)}</Text>
+                </HStack>
+              )}
+              {o.shop_note && <Banner status="info" title={`Note from us: ${o.shop_note}`} />}
+              {(o.status === "quoted" || ["quoting", "review", "quoted"].includes(o.status)) && (
+                <HStack gap={2} wrap="wrap">
+                  {o.status === "quoted" && <Button size="sm" variant="primary" isLoading={busy === o.id} isDisabled={busy !== null && busy !== o.id}
+                    label={`Accept and pay ${aud(o.price_cents ?? 0)}`} onClick={() => pay(o.id)} />}
+                  {["quoting", "review", "quoted"].includes(o.status) && <Button size="sm" variant="ghost" label="Cancel" isDisabled={busy !== null} onClick={() => cancel(o.id)} />}
+                </HStack>
+              )}
+            </VStack>
+          </Card>
+        );
+      })}
+      <Collapsible defaultIsOpen={orders.length === 0 && !hasIdeas} trigger={<Text weight="semibold">Have your own 3D file? Upload it for a quote</Text>}>
       <Card padding={6} elevation="low">
         <VStack gap={5}>
-          <Heading level={2}>Get a quote</Heading>
+          <Text color="secondary">Made it yourself or found it online? Send us the file and we&apos;ll quote it the same way.</Text>
           <VStack gap={2}>
             <FileInput mode="dropzone" label="Your 3D model" description={`STL, 3MF or OBJ, up to ${MAX_PRINT_FILE_MB} MB`}
               accept=".stl,.3mf,.obj" value={file} onChange={pick} />
@@ -167,39 +206,7 @@ export default function PrintOrders({ initial }: { initial: PrintOrder[] }) {
         </VStack>
       </Card>
 
-      {orders.length > 0 && <Heading level={2}>Your print orders</Heading>}
-      {orders.map((o) => {
-        const [label, tone] = STATUS[o.status] ?? [o.status, "neutral" as Tone];
-        return (
-          <Card padding={5} key={o.id}>
-            <VStack gap={3}>
-              <HStack gap={3} hAlign="between" vAlign="start" wrap="wrap">
-                <VStack gap={1} style={{ minWidth: 0, flex: 1 }}>
-                  <Heading level={3} wordBreak="break-word">{o.file_name}</Heading>
-                  <Text type="supporting" color="secondary">{o.quantity} × PETG in {o.colours.join(", ")} · ordered {new Date(o.created_at).toLocaleString("en-AU")}</Text>
-                </VStack>
-                <Badge variant={tone} label={label} icon={o.status === "quoting" ? <Spinner size="sm" shade="inherit" /> : undefined} />
-              </HStack>
-              {o.notes && <Text type="supporting" wordBreak="break-word">Your notes: {o.notes}</Text>}
-              {o.status === "quoting" && o.est_cents && <Text type="supporting" color="secondary">Rough estimate {aud(o.est_cents)}. Your exact quote appears here once it&apos;s sliced.</Text>}
-              {o.price_cents && o.sliced_grams && o.sliced_seconds && (
-                <HStack gap={3} hAlign="between" vAlign="center" wrap="wrap">
-                  <Text type="supporting" color="secondary">{Math.round(o.sliced_grams)} g of PETG and {hours(o.sliced_seconds)} of printing per copy{o.plates && o.plates > 1 ? ` (${o.plates} plates)` : ""} · includes ${PRINT_PRICING.postage.toFixed(2)} postage</Text>
-                  <Text type="display-3">{aud(o.price_cents)}</Text>
-                </HStack>
-              )}
-              {o.shop_note && <Banner status="info" title={`Note from us: ${o.shop_note}`} />}
-              {(o.status === "quoted" || ["quoting", "review", "quoted"].includes(o.status)) && (
-                <HStack gap={2} wrap="wrap">
-                  {o.status === "quoted" && <Button size="sm" variant="primary" isLoading={busy === o.id} isDisabled={busy !== null && busy !== o.id}
-                    label={`Accept and pay ${aud(o.price_cents ?? 0)}`} onClick={() => pay(o.id)} />}
-                  {["quoting", "review", "quoted"].includes(o.status) && <Button size="sm" variant="ghost" label="Cancel" isDisabled={busy !== null} onClick={() => cancel(o.id)} />}
-                </HStack>
-              )}
-            </VStack>
-          </Card>
-        );
-      })}
+      </Collapsible>
     </VStack>
   );
 }

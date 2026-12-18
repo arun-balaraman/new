@@ -1,6 +1,6 @@
 import { getUser, userClient } from "@/lib/supabase-server";
 import { getQuota, quotaLine } from "@/lib/quota";
-import { FREE_CHANGES_PER_DAY } from "@/lib/env";
+import { DESIGN_ETA_MINUTES, FREE_CHANGES_PER_DAY } from "@/lib/env";
 import Page from "@/components/Page";
 import Notice from "@/components/Notice";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -23,7 +23,7 @@ export default async function IdeasPage() {
       <Page width={760}>
         <VStack gap={2}>
           <Heading level={1}>Describe your idea, get a 3D design</Heading>
-          <Text type="large" color="secondary">Tell us what you want to print. We design it, you can ask for changes, and every idea is saved so you can come back to it.</Text>
+          <Text type="large" color="secondary">Tell us what you want to print. A timer shows when your design will be ready, then you watch it print in 3D, pick colours and send it to our printer.</Text>
         </VStack>
         <Card padding={6} elevation="low">
           <VStack gap={4}>
@@ -56,7 +56,7 @@ export default async function IdeasPage() {
       </HStack>
       {!quota.sub && <ProgressBar label="Free changes used today" isLabelHidden value={Math.min(quota.used, quota.limit)} max={quota.limit} />}
       {error && <Notice tone="warning">Ideas aren&apos;t switched on yet. The site owner needs to run the latest database update.</Notice>}
-      <Ideas initial={requests} outOfFree={!quota.sub && quota.left === 0} />
+      <Ideas initial={requests} outOfFree={!quota.sub && quota.left === 0} etaMinutes={DESIGN_ETA_MINUTES} />
     </Page>
   );
 }

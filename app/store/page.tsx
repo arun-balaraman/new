@@ -4,6 +4,7 @@ import ModelCard from "@/components/ModelCard";
 import Notice from "@/components/Notice";
 import Page from "@/components/Page";
 import { adminClient, getUser } from "@/lib/supabase-server";
+import { STORE_FREE } from "@/lib/store";
 import { VStack } from "@astryxdesign/core/VStack";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Grid } from "@astryxdesign/core/Grid";
@@ -34,7 +35,9 @@ export default async function Store({ searchParams }: { searchParams: Promise<{ 
           <Heading level={1}>Print file store</Heading>
           {!!products?.length && <Badge label={`${products.length} files`} />}
         </HStack>
-        <Text type="large" color="secondary">Tested, ready-to-slice files. $2 AUD each, yours to download whenever you like.</Text>
+        <Text type="large" color="secondary">{STORE_FREE
+          ? "Tested, ready-to-slice files. Free to download for now, no account needed."
+          : "Tested, ready-to-slice files. $2 AUD each, yours to download whenever you like."}</Text>
       </VStack>
       {bought && <Notice tone="success">Thanks! Your file will unlock as soon as payment confirms (usually a few seconds). Refresh if the button hasn&apos;t changed.</Notice>}
       {!products?.length && <Card variant="muted" padding={6}><Text color="secondary">New files are coming soon.</Text></Card>}
@@ -43,8 +46,8 @@ export default async function Store({ searchParams }: { searchParams: Promise<{ 
           <ModelCard key={p.id} title={p.title} description={p.description} image={p.preview_path ? previewUrl(p.preview_path) : null}
             footer={
               <HStack gap={2} hAlign="between" vAlign="center">
-                <Text weight="semibold">${(p.price_cents / 100).toFixed(2)} AUD</Text>
-                {owned.has(p.id)
+                {STORE_FREE ? <Badge label="Free" variant="success" /> : <Text weight="semibold">${(p.price_cents / 100).toFixed(2)} AUD</Text>}
+                {STORE_FREE || owned.has(p.id)
                   ? <DownloadButton href={`/api/store/${p.id}/download`} />
                   : <PayButton size="sm" endpoint="/api/checkout/product" body={{ productId: p.id }} label="Buy" />}
               </HStack>
