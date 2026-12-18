@@ -12,6 +12,13 @@ function dayLabel(iso: string) {
   return d.toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" });
 }
 
+const HOW = [
+  ["Describe it", "Tell us what you want printed, in your own words. Rough size and style help."],
+  ["Watch the timer", "A countdown shows when your design will be ready. We design every idea by hand."],
+  ["See it print", "Your design prints layer by layer on screen. Turn it around and pick a colour for each part."],
+  ["Send it to print", "One button sends it to our Bambu Lab printer. You get an exact quote before you pay."],
+];
+
 export default async function Home() {
   // The gallery must never take the home page down: if Supabase isn't configured yet or the
   // 002 database update hasn't been run, show the empty state instead of an error.
@@ -35,12 +42,20 @@ export default async function Home() {
     <div className="wrap">
       <section className="hero" style={{ padding: "60px 0 30px" }}>
         <h1>Fresh <em>3D models</em>, designed every day.</h1>
-        <p>Everything our designers made recently. Like something? Grab the print file. Have your own idea? Describe it and we&apos;ll design it.</p>
+        <p>Everything our designers made recently. Like something? Grab the print file. Have your own idea? Describe it, watch your design print on screen, then send it to our printer.</p>
         <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
           <Link href="/ideas" className="btn">Turn your idea into a design</Link>
           <Link href="/store" className="btn ghost">{STORE_FREE ? "Free print files" : "Browse print files"}</Link>
         </div>
         <p className="muted small" style={{ marginTop: 14 }}>{FREE_CHANGES_PER_DAY} free designs or changes every day · unlimited for $5 AUD/month</p>
+      </section>
+
+      <section className="section" style={{ paddingTop: 10 }}>
+        <div className="grid steps">
+          {HOW.map(([t, d], i) => (
+            <div className="card" key={t}><div className="num">{String(i + 1).padStart(2, "0")}</div><h3>{t}</h3><p className="muted small" style={{ margin: 0 }}>{d}</p></div>
+          ))}
+        </div>
       </section>
 
       {!models.length && (

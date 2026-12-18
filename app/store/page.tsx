@@ -1,6 +1,6 @@
-import PayButton from "@/components/PayButton";
-import CoffeeButton from "@/components/CoffeeButton";
 import { COFFEE_URL, STORE_FREE, TIP_AMOUNTS_CENTS } from "@/lib/store";
+import CoffeeButton from "@/components/CoffeeButton";
+import PayButton from "@/components/PayButton";
 import { adminClient, getUser } from "@/lib/supabase-server";
 
 export const dynamic = "force-dynamic";
@@ -21,9 +21,7 @@ export default async function Store({ searchParams }: { searchParams: Promise<{ 
   return (
     <div className="wrap" style={{ padding: "40px 20px" }}>
       <h1 style={{ marginBottom: 4 }}>Print file store</h1>
-      <p className="muted">{STORE_FREE
-        ? "Tested, ready-to-slice files. Free to download, no account needed. A new design lands every morning."
-        : "Tested, ready-to-slice files. $2 AUD each, yours to download whenever you like."}</p>
+      <p className="muted">{STORE_FREE ? "Tested, ready-to-slice files. Free to download for now, no account needed." : "Tested, ready-to-slice files. $2 AUD each, yours to download whenever you like."}</p>
       {STORE_FREE && (
         <div className="card" style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", margin: "16px 0", padding: 16 }}>
           <span className="muted small">Enjoying the free files? A coffee keeps the daily designs coming.</span>
@@ -40,7 +38,7 @@ export default async function Store({ searchParams }: { searchParams: Promise<{ 
             <h3>{p.title}</h3>
             {p.description && <p className="muted small">{p.description}</p>}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-              <strong>{STORE_FREE ? "Free" : `$${(p.price_cents / 100).toFixed(2)} AUD`}</strong>
+              {STORE_FREE ? <span className="badge ok">Free</span> : <strong>${(p.price_cents / 100).toFixed(2)} AUD</strong>}
               {STORE_FREE || owned.has(p.id)
                 ? <a className="btn sm" href={`/api/store/${p.id}/download`}>Download</a>
                 : <PayButton className="btn sm" endpoint="/api/checkout/product" body={{ productId: p.id }} label="Buy" />}

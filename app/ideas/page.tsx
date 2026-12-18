@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getUser, userClient } from "@/lib/supabase-server";
 import { getQuota, quotaLine } from "@/lib/quota";
-import { FREE_CHANGES_PER_DAY } from "@/lib/env";
+import { DESIGN_ETA_MINUTES, FREE_CHANGES_PER_DAY } from "@/lib/env";
 import Ideas, { type DesignRequest } from "./Ideas";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export default async function IdeasPage() {
     return (
       <div className="wrap" style={{ padding: "50px 20px", maxWidth: 760 }}>
         <h1>Describe your idea, get a 3D design</h1>
-        <p className="muted">Tell us what you want to print. We design it, you can ask for changes, and every idea is saved so you can come back to it.</p>
+        <p className="muted">Tell us what you want to print. A timer shows when your design will be ready, then you watch it print in 3D, pick colours and send it to our printer.</p>
         <div className="card">
           <textarea rows={4} disabled placeholder="A wall hook shaped like a sleeping cat, with two screw holes" />
           <Link href="/login?next=/ideas" className="btn" style={{ width: "100%", marginTop: 14 }}>Sign in to start ({FREE_CHANGES_PER_DAY} free a day)</Link>
@@ -39,7 +39,7 @@ export default async function IdeasPage() {
       </div>
       {!quota.sub && <div className="meter"><i style={{ width: `${Math.min(100, (quota.used / quota.limit) * 100)}%` }} /></div>}
       {error && <div className="alert warn small">Ideas aren&apos;t switched on yet. The site owner needs to run the latest database update.</div>}
-      <Ideas initial={requests} outOfFree={!quota.sub && quota.left === 0} />
+      <Ideas initial={requests} outOfFree={!quota.sub && quota.left === 0} etaMinutes={DESIGN_ETA_MINUTES} />
     </div>
   );
 }

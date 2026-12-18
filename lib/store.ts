@@ -5,6 +5,7 @@
  */
 export const STORE_FREE = process.env.STORE_FREE !== "false";
 
+
 /** Tip amounts offered by the "Buy us a coffee" button, in AUD cents. */
 export const TIP_AMOUNTS_CENTS = [300, 500, 1000] as const;
 

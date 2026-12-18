@@ -34,6 +34,12 @@ export const MAX_PRINT_FILE_MB = 50;
 /** Jaycar slic3D PETG colours. Stock is confirmed before printing. */
 export const PETG_COLOURS = ["Black", "White", "Grey", "Red", "Blue", "Green", "Yellow", "Orange", "Brown", "Transparent"] as const;
 
+/** Colours for on-screen previews only (swatches and the 3D viewer). */
+export const PETG_HEX: Record<string, string> = {
+  Black: "#1d1f22", White: "#f1f1ee", Grey: "#8a8f98", Red: "#d0342c", Blue: "#2f6fe0", Green: "#2a9d55",
+  Yellow: "#f2c200", Orange: "#f07a1a", Brown: "#7a4b2a", Transparent: "#cfe3ea",
+};
+
 export type PriceBreakdown = {
   grams_each: number; hours_each: number; quantity: number; colours: number;
   filament: number; electricity: number; machine: number; handling: number; extra_colours: number;
