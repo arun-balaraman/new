@@ -11,6 +11,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Spinner } from "@astryxdesign/core/Spinner";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { List } from "@astryxdesign/core/List";
 import { Item } from "@astryxdesign/core/Item";
@@ -25,17 +26,53 @@ type Err = { msg: string; upgrade?: boolean } | null;
 
 const DESIGNER_LABEL: Record<string, string> = { new: "Sent to our designers", in_progress: "Designer working on it", done: "Designer finished" };
 const busyStatus = (s: string) => s === "processing" || s === "pending";
-// Only AI generations ("processing") finish within minutes; queued ideas ("pending") wait for a designer.
-const pollStatus = (s: string) => s === "processing";
+const pollStatus = busyStatus;
 
-function Status({ g }: { g: Rev }) {
-  if (g.status === "succeeded") return <DownloadButton href={`/api/generations/${g.id}/download`} />;
+function Status({ g, requestId }: { g: Rev; requestId: string }) {
+  if (g.status === "succeeded") return (
+    <HStack gap={2} wrap="wrap">
+      <Button href={`/ideas/${requestId}?v=${g.revision}`} label="View and print" variant="primary" size="sm" />
+      <DownloadButton href={`/api/generations/${g.id}/download`} variant="secondary" />
+    </HStack>
+  );
   if (g.status === "failed") return <Badge variant="error" label="Failed · not counted" />;
-  if (g.status === "pending") return <Badge variant="info" label="In the design queue" />;
+  if (g.status === "pending") return <Badge variant="info" label="Being designed" />;
   return <Badge icon={<Spinner size="sm" shade="inherit" />} label="Designing" />;
 }
 
-export default function Ideas({ initial, outOfFree }: { initial: DesignRequest[]; outOfFree: boolean }) {
+const two = (n: number) => String(n).padStart(2, "0");
+function clock(ms: number) {
+  const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
+}
+
+/** Counts down to when a new design is usually ready. The card flips to "View and print" by itself when it lands. */
+function Countdown({ since, etaMinutes, working }: { since: string; etaMinutes: number; working: boolean }) {
+  const start = new Date(since).getTime(), total = etaMinutes * 60_000;
+  // Starts from `since` so the server and browser render the same thing, then ticks every second.
+  const [now, setNow] = useState(start);
+  useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const left = start + total - now, late = left <= 0;
+  const pct = Math.min(100, Math.max(0, ((now - start) / total) * 100));
+  return (
+    <Card variant="muted" padding={4}>
+      <VStack gap={2} role="status">
+        <HStack gap={3} hAlign="between" vAlign="center" wrap="wrap">
+          <Text weight="semibold">{late ? "Almost there" : working ? "Our designer is on it" : "Your design is on its way"}</Text>
+          <Text type="display-3" color="accent" hasTabularNumbers aria-live="off">{late ? "any minute" : clock(left)}</Text>
+        </HStack>
+        <ProgressBar label="Time until your design is ready" isLabelHidden value={late ? 100 : pct} isIndeterminate={late} />
+        <Text type="supporting" color="secondary">
+          {late
+            ? "This one is taking a little longer than usual. Keep this page open: it updates by itself, and your design stays saved here."
+            : `Usually ready within ${etaMinutes} minutes. When the timer finishes you can watch it print in 3D, pick colours and send it to our printer.`}
+        </Text>
+      </VStack>
+    </Card>
+  );
+}
+
+export default function Ideas({ initial, outOfFree, etaMinutes }: { initial: DesignRequest[]; outOfFree: boolean; etaMinutes: number }) {
   const [reqs, setReqs] = useState(initial);
   const [idea, setIdea] = useState("");
   const [busy, setBusy] = useState<string | null>(null); // "new" or a request id
@@ -52,8 +89,12 @@ export default function Ideas({ initial, outOfFree }: { initial: DesignRequest[]
         const r = await fetch(`/api/generations/${g.id}`); const d = await r.json().catch(() => ({}));
         if (d.status) updates.set(g.id, d.status);
       }));
-      setReqs((cur) => cur.map((r) => ({ ...r, generations: r.generations.map((g) => ({ ...g, status: updates.get(g.id) ?? g.status })) })));
-    }, 6000);
+      setReqs((cur) => cur.map((r) => ({
+        ...r,
+        designer_status: r.generations.some((g) => updates.get(g.id) === "succeeded") ? "done" : r.designer_status,
+        generations: r.generations.map((g) => ({ ...g, status: updates.get(g.id) ?? g.status })),
+      })));
+    }, pending.some((g) => g.status === "processing") ? 6000 : 20000);
     return () => clearTimeout(t);
   }, [reqs]);
 
@@ -81,7 +122,7 @@ export default function Ideas({ initial, outOfFree }: { initial: DesignRequest[]
           <TextArea label="What should we design?" rows={4} maxLength={600} value={idea} onChange={(v) => setIdea(v)}
             placeholder="A wall hook shaped like a sleeping cat, flat back, two screw holes"
             description="Mention the style (low-poly, realistic, cartoon), rough size, and anything that helps printing, like a flat base." />
-          <Text type="supporting" color="secondary">Each idea is saved here so you can come back and change it. Our designer works through new ideas every day, and your file appears here when it&apos;s ready.</Text>
+          <Text type="supporting" color="secondary">Each idea is saved here so you can come back and change it. A timer shows when your design will be ready. Then you can watch it print in 3D, pick colours and send it to our printer.</Text>
           {err && <Banner status="warning" title={err.msg} endContent={err.upgrade ? <Button href="/pricing" label="Go unlimited" size="sm" variant="primary" /> : undefined} />}
           <Button label={busy === "new" ? "Starting…" : "Design it"} variant="primary" size="lg" width="100%" isLoading={busy === "new"}
             isDisabled={(busy !== null && busy !== "new") || idea.trim().length < 3}
@@ -104,8 +145,9 @@ export default function Ideas({ initial, outOfFree }: { initial: DesignRequest[]
                     <Text type="supporting" color="secondary">Version {r.revision_count} · updated {new Date(r.updated_at).toLocaleString("en-AU")}</Text>
                   </HStack>
                 </VStack>
-                {latest && <Status g={latest} />}
+                {latest && <Status g={latest} requestId={r.id} />}
               </HStack>
+              {latest && busyStatus(latest.status) && <Countdown since={latest.created_at} etaMinutes={etaMinutes} working={r.designer_status === "in_progress"} />}
               {r.designer_note && <Banner status="success" title={`Note from our designer: ${r.designer_note}`} />}
 
               {editing?.id === r.id ? (
@@ -130,7 +172,7 @@ export default function Ideas({ initial, outOfFree }: { initial: DesignRequest[]
                 <Collapsible defaultIsOpen={false} trigger={<Text type="supporting" color="secondary">Earlier versions ({older.length})</Text>}>
                   <List hasDividers edge="flush">
                     {older.map((g) => (
-                      <Item key={g.id} label={`v${g.revision}: ${g.prompt}`} description={new Date(g.created_at).toLocaleString("en-AU")} endContent={<Status g={g} />} />
+                      <Item key={g.id} label={`v${g.revision}: ${g.prompt}`} description={new Date(g.created_at).toLocaleString("en-AU")} endContent={<Status g={g} requestId={r.id} />} />
                     ))}
                   </List>
                 </Collapsible>

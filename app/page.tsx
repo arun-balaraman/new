@@ -8,7 +8,6 @@ import { Text } from "@astryxdesign/core/Text";
 import { Button } from "@astryxdesign/core/Button";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Card } from "@astryxdesign/core/Card";
-import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { Link } from "@astryxdesign/core/Link";
 import Page from "@/components/Page";
 import ModelCard from "@/components/ModelCard";
@@ -22,10 +21,11 @@ function dayLabel(iso: string) {
   return d.toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" });
 }
 
-const PATHS = [
-  { href: "/ideas", title: "Describe an idea", body: "Tell us what you want to print. We design it, and you can ask for changes.", tag: `${FREE_CHANGES_PER_DAY} free a day` },
-  { href: "/store", title: "Buy a print file", body: "Tested, ready-to-slice files from our designers.", tag: "$2 AUD each" },
-  { href: "/print", title: "Get it printed", body: "Send us your model and we print it in PETG on a Bambu Lab printer.", tag: "Quote from your file" },
+const HOW = [
+  ["Describe it", "Tell us what you want printed, in your own words. Rough size and style help."],
+  ["Watch the timer", "A countdown shows when your design will be ready. We design every idea by hand."],
+  ["See it print", "Your design prints layer by layer on screen. Turn it around and pick a colour for each part."],
+  ["Send it to print", "One button sends it to our Bambu Lab printer. You get an exact quote before you pay."],
 ];
 
 export default async function Home() {
@@ -57,7 +57,7 @@ export default async function Home() {
               Fresh <span className="fm-accent">3D models</span>, designed every day.
             </Heading>
             <Text type="large" color="secondary" justify="center" textWrap="balance">
-              Everything our designers made recently. Like something? Grab the print file. Have your own idea? Describe it and we&apos;ll design it.
+              Everything our designers made recently. Like something? Grab the print file. Have your own idea? Describe it, watch your design print on screen, then send it to our printer.
             </Text>
           </VStack>
           <HStack gap={3} wrap="wrap" hAlign="center">
@@ -70,19 +70,20 @@ export default async function Home() {
         </VStack>
       </Card>
 
-      <Grid columns={{ minWidth: 260, repeat: "fit" }} gap={4}>
-        {PATHS.map((p) => (
-          <ClickableCard key={p.href} href={p.href} label={p.title} padding={5}>
-            <VStack gap={2}>
-              <HStack gap={2} hAlign="between" vAlign="center" wrap="wrap">
-                <Text as="h3" type="large" weight="semibold">{p.title}</Text>
-                <Badge label={p.tag} variant="green" />
-              </HStack>
-              <Text color="secondary">{p.body}</Text>
-            </VStack>
-          </ClickableCard>
-        ))}
-      </Grid>
+      <VStack gap={4}>
+        <Heading level={2}>How it works</Heading>
+        <Grid columns={{ minWidth: 220, repeat: "fit" }} gap={4}>
+          {HOW.map(([t, d], i) => (
+            <Card key={t} padding={5}>
+              <VStack gap={2}>
+                <Badge label={String(i + 1).padStart(2, "0")} variant="success" />
+                <Text as="h3" type="large" weight="semibold">{t}</Text>
+                <Text type="supporting" color="secondary">{d}</Text>
+              </VStack>
+            </Card>
+          ))}
+        </Grid>
+      </VStack>
 
       {!models.length && (
         <Card variant="muted" padding={6}>
