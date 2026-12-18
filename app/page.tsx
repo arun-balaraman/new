@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { adminClient } from "@/lib/supabase-server";
 import { FREE_CHANGES_PER_DAY } from "@/lib/env";
+import { STORE_FREE } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export default async function Home() {
         <p>Everything our designers made recently. Like something? Grab the print file. Have your own idea? Describe it, watch your design print on screen, then send it to our printer.</p>
         <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
           <Link href="/ideas" className="btn">Turn your idea into a design</Link>
-          <Link href="/store" className="btn ghost">Browse print files</Link>
+          <Link href="/store" className="btn ghost">{STORE_FREE ? "Free print files" : "Browse print files"}</Link>
         </div>
         <p className="muted small" style={{ marginTop: 14 }}>{FREE_CHANGES_PER_DAY} free designs or changes every day · unlimited for $5 AUD/month</p>
       </section>
@@ -72,7 +73,7 @@ export default async function Home() {
                 <img src={img(m.preview_path)} alt={m.title} loading="lazy" />
                 <h3>{m.title}</h3>
                 {m.description && <p className="muted small">{m.description}</p>}
-                {m.product_id && <Link className="btn sm" href="/store">Get the print file</Link>}
+                {m.product_id && <Link className="btn sm" href="/store">{STORE_FREE ? "Get the free print file" : "Get the print file"}</Link>}
               </div>
             ))}
           </div>
