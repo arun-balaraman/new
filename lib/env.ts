@@ -34,3 +34,5 @@ export const FREE_CHANGES_PER_DAY = 3;
 export const SUBSCRIBER_MONTHLY_MODELS = Math.max(0, Number(process.env.SUBSCRIBER_MONTHLY_MODELS ?? 0) || 0);
 /** "Today" for the free limit resets at midnight in this time zone. */
 export const QUOTA_TIMEZONE = process.env.QUOTA_TIMEZONE || "Australia/Sydney";
+/** How long a new idea usually takes to design, in minutes. Drives the countdown on "Your ideas". */
+export const DESIGN_ETA_MINUTES = Math.min(24 * 60, Math.max(5, Number(process.env.DESIGN_ETA_MINUTES ?? 30) || 30));
