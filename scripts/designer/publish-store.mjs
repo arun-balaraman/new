@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Put a batch of designer models on sale in the Store and show them in the home page gallery.
-//   FILAMINT_URL=https://your-site DESIGNER_API_KEY=... node scripts/designer/publish-store.mjs <folder> [--dry-run]
+// Put a batch of designer models on sale in the Store.
+//   FILAMINT_URL=https://your-site DESIGNER_API_KEY=... node scripts/designer/publish-store.mjs <folder> [--dry-run] [--gallery]
+// --gallery also shows each one in the home page gallery (off by default: the owner wants store files kept off the home page).
+// --hide-gallery takes every manifest item back off the home page gallery (they stay in the Store).
 // <folder>/manifest.json: {"items": [{"ref": "daily:2026-12-01-thing", "title": "...", "description": "...",
 //   "made_on": "YYYY-MM-DD", "price_aud": 2, "file": "files/x.zip", "preview": "previews/x.png"}]}
 // Progress is kept in <folder>/published.json, so re-running skips items already done (safe to retry).
@@ -12,6 +14,8 @@ const site = (process.env.FILAMINT_URL ?? "").replace(/\/$/, "");
 const key = process.env.DESIGNER_API_KEY ?? "";
 const folder = process.argv[2];
 const dry = process.argv.includes("--dry-run");
+const gallery = process.argv.includes("--gallery");
+const hideGallery = process.argv.includes("--hide-gallery");
 if (!site || !key || !folder) { console.error("Usage: publish-store.mjs <folder> [--dry-run]  (needs FILAMINT_URL and DESIGNER_API_KEY)"); process.exit(1); }
 
 const auth = { Authorization: `Bearer ${key}` };
@@ -35,8 +39,17 @@ async function upload(kind, file) {
 }
 
 let ok = 0, failed = 0;
+if (hideGallery) {
+  for (const it of items) {
+    const r = await fetch(`${site}/api/designer/models?source_ref=${encodeURIComponent(it.ref)}`, { method: "DELETE", headers: auth });
+    if (r.ok || r.status === 404) { console.log(`hidden  ${it.title}${r.status === 404 ? " (wasn't in the gallery)" : ""}`); ok++; }
+    else { console.error(`FAIL  ${it.title}: ${r.status} ${(await r.text()).slice(0, 200)}`); failed++; }
+  }
+  console.log(`\n${ok} off the gallery, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+}
 for (const it of items) {
-  if (state[it.ref]?.gallery) { console.log(`skip  ${it.title} (already published)`); continue; }
+  if (state[it.ref]?.product && (!gallery || state[it.ref]?.gallery)) { console.log(`skip  ${it.title} (already published)`); continue; }
   if (dry) { console.log(`would publish  ${it.title}  $${it.price_aud ?? 2}  ${it.file}`); continue; }
   try {
     const s = state[it.ref] ?? {};
@@ -49,7 +62,7 @@ for (const it of items) {
       s.product = id; state[it.ref] = s;
       await writeFile(statePath, JSON.stringify(state, null, 1));
     }
-    if (it.preview) {
+    if (gallery && it.preview) {
       const ext = it.preview.split(".").pop().toLowerCase();
       const form = new FormData();
       form.set("image", new Blob([await readFile(join(folder, it.preview))], { type: MIME[ext] }), basename(it.preview));
@@ -61,7 +74,8 @@ for (const it of items) {
       const r = await fetch(`${site}/api/designer/models`, { method: "POST", headers: auth, body: form });
       if (!r.ok) throw new Error(`gallery: ${r.status} ${(await r.text()).slice(0, 200)}`);
     }
-    s.gallery = true; state[it.ref] = s;
+    if (gallery) s.gallery = true;
+    state[it.ref] = s;
     await writeFile(statePath, JSON.stringify(state, null, 1));
     console.log(`done  ${it.title}  -> product ${s.product}`); ok++;
   } catch (e) {
