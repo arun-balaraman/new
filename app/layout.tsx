@@ -17,10 +17,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <header className="nav"><div className="wrap">
           <Link href="/" className="logo">fila<span>mint</span></Link>
-          <Link href="/ideas" className="link">Your ideas</Link>
-          <Link href="/print" className="link">Your prints</Link>
+          <Link href="/make" className="link"><span className="hide-sm">Make it now</span><span className="only-sm">Make</span></Link>
+          <Link href="/ideas" className="link"><span className="hide-sm">Your ideas</span><span className="only-sm">Ideas</span></Link>
+          <Link href="/print" className="link"><span className="hide-sm">Your prints</span><span className="only-sm">Prints</span></Link>
           {DESIGN_ENGINE === "meshy" && <Link href="/create" className="link hide-sm">Photo to 3D</Link>}
-          <Link href="/store" className="link">Store</Link>
+          <Link href="/store" className="link hide-xs">Store</Link>
           <Link href="/pricing" className="link hide-sm">Pricing</Link>
           {profile?.is_admin && <Link href="/admin" className="link">Admin</Link>}
           <div className="spacer" />

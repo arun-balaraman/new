@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { postJson } from "@/lib/fetchjson";
+import { matchIdea, toolHref } from "@/lib/instant/match";
 
 type Rev = { id: string; revision: number | null; prompt: string | null; status: string; created_at: string };
 export type DesignRequest = {
@@ -56,9 +57,10 @@ function Countdown({ since, etaMinutes, working }: { since: string; etaMinutes: 
   );
 }
 
-export default function Ideas({ initial, outOfFree, etaMinutes }: { initial: DesignRequest[]; outOfFree: boolean; etaMinutes: number }) {
+export default function Ideas({ initial, outOfFree, etaMinutes, draft = "" }: { initial: DesignRequest[]; outOfFree: boolean; etaMinutes: number; draft?: string }) {
   const [reqs, setReqs] = useState(initial);
-  const [idea, setIdea] = useState("");
+  const [idea, setIdea] = useState(draft);
+  const instant = useMemo(() => (idea.trim().length > 2 ? matchIdea(idea) : null), [idea]);
   const [busy, setBusy] = useState<string | null>(null); // "new" or a request id
   const [err, setErr] = useState<Err>(outOfFree ? { msg: "You've used today's free changes. They reset at midnight.", upgrade: true } : null);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
@@ -106,6 +108,7 @@ export default function Ideas({ initial, outOfFree, etaMinutes }: { initial: Des
         <textarea id="idea" rows={4} maxLength={600} value={idea} onChange={(e) => setIdea(e.target.value)}
           placeholder="A wall hook shaped like a sleeping cat, flat back, two screw holes" />
         <p className="muted small">Mention the style (low-poly, realistic, cartoon), rough size, and anything that helps printing, like a flat base. Each idea is saved here so you can come back and change it. A timer shows when your design will be ready. Then you can watch it print in 3D, pick colours and send it to our printer.</p>
+        {instant && <div className="alert ok small">Don&apos;t want to wait? <Link href={toolHref(instant.tool, instant.params)}><strong>Make this {instant.tool.name.toLowerCase()} now →</strong></Link>{instant.exact ? "" : " For the special shape you described, our designer is the better choice."}</div>}
         {err && <div className="alert warn small">{err.msg} {err.upgrade && <Link href="/pricing">Go unlimited for $5 AUD/month →</Link>}</div>}
         <button className="btn" style={{ width: "100%", marginTop: 14 }} disabled={busy !== null || idea.trim().length < 3}
           onClick={async () => { if (await send(idea.trim())) setIdea(""); }}>

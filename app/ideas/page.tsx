@@ -6,7 +6,9 @@ import Ideas, { type DesignRequest } from "./Ideas";
 
 export const dynamic = "force-dynamic";
 
-export default async function IdeasPage() {
+export default async function IdeasPage({ searchParams }: { searchParams: Promise<{ idea?: string }> }) {
+  const { idea } = await searchParams;
+  const draft = typeof idea === "string" ? idea.slice(0, 600) : "";
   const user = await getUser();
   if (!user) {
     return (
@@ -14,8 +16,9 @@ export default async function IdeasPage() {
         <h1>Describe your idea, get a 3D design</h1>
         <p className="muted">Tell us what you want to print. A timer shows when your design will be ready, then you watch it print in 3D, pick colours and send it to our printer.</p>
         <div className="card">
-          <textarea rows={4} disabled placeholder="A wall hook shaped like a sleeping cat, with two screw holes" />
-          <Link href="/login?next=/ideas" className="btn" style={{ width: "100%", marginTop: 14 }}>Sign in to start ({FREE_CHANGES_PER_DAY} free a day)</Link>
+          <textarea rows={4} disabled value={draft} placeholder="A wall hook shaped like a sleeping cat, with two screw holes" />
+          <Link href={`/login?next=${encodeURIComponent(draft ? `/ideas?idea=${encodeURIComponent(draft)}` : "/ideas")}`} className="btn" style={{ width: "100%", marginTop: 14 }}>Sign in to start ({FREE_CHANGES_PER_DAY} free a day)</Link>
+          <p className="muted small" style={{ marginBottom: 0 }}>In a hurry? <Link href="/make">Name signs, boxes, hooks and more are ready in seconds →</Link></p>
         </div>
       </div>
     );
@@ -39,7 +42,7 @@ export default async function IdeasPage() {
       </div>
       {!quota.sub && <div className="meter"><i style={{ width: `${Math.min(100, (quota.used / quota.limit) * 100)}%` }} /></div>}
       {error && <div className="alert warn small">Ideas aren&apos;t switched on yet. The site owner needs to run the latest database update.</div>}
-      <Ideas initial={requests} outOfFree={!quota.sub && quota.left === 0} etaMinutes={DESIGN_ETA_MINUTES} />
+      <Ideas initial={requests} outOfFree={!quota.sub && quota.left === 0} etaMinutes={DESIGN_ETA_MINUTES} draft={draft} />
     </div>
   );
 }
