@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ToolGrid from "@/components/ToolGrid";
 import { adminClient } from "@/lib/supabase-server";
 import { FREE_CHANGES_PER_DAY } from "@/lib/env";
 
@@ -43,13 +44,21 @@ export default async function Home() {
         <h1>Fresh <em>3D models</em>, designed every day.</h1>
         <p>Everything our designers made recently. Like something? Grab the print file. Have your own idea? Describe it, watch your design print on screen, then send it to our printer.</p>
         <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-          <Link href="/ideas" className="btn">Turn your idea into a design</Link>
+          <Link href="/make" className="btn">Make something now</Link>
+          <Link href="/ideas" className="btn ghost">Ask our designer</Link>
           <Link href="/store" className="btn ghost">Browse print files</Link>
         </div>
         <p className="muted small" style={{ marginTop: 14 }}>{FREE_CHANGES_PER_DAY} free designs or changes every day · unlimited for $5 AUD/month</p>
       </section>
 
       <section className="section" style={{ paddingTop: 10 }}>
+        <h2>Ready in seconds</h2>
+        <p className="muted" style={{ marginTop: -14 }}>Type your details, see it in 3D straight away, then save it or send it to our printer.</p>
+        <ToolGrid />
+      </section>
+
+      <section className="section" style={{ paddingTop: 10 }}>
+        <h2>Want something one of a kind?</h2>
         <div className="grid steps">
           {HOW.map(([t, d], i) => (
             <div className="card" key={t}><div className="num">{String(i + 1).padStart(2, "0")}</div><h3>{t}</h3><p className="muted small" style={{ margin: 0 }}>{d}</p></div>
