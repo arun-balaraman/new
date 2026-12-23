@@ -1,17 +1,40 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { browserClient } from "@/lib/supabase-browser";
 import { postJson } from "@/lib/fetchjson";
 import { loadDesign, type LoadedDesign } from "@/lib/design-file";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Card } from "@astryxdesign/core/Card";
+import { VStack } from "@astryxdesign/core/VStack";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { Button } from "@astryxdesign/core/Button";
+import { Selector } from "@astryxdesign/core/Selector";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Spinner } from "@astryxdesign/core/Spinner";
+import { Center } from "@astryxdesign/core/Center";
+import { Divider } from "@astryxdesign/core/Divider";
+import { List } from "@astryxdesign/core/List";
+import { Item } from "@astryxdesign/core/Item";
+import DownloadButton from "@/components/DownloadButton";
 import { estimateFromMesh, quotePrint, MAX_COLOURS, MAX_PRINT_FILE_MB, MAX_QUANTITY, PETG_COLOURS, PETG_HEX, PRINT_PRICING } from "@/lib/print-pricing";
 
 const PrintPreview = dynamic(() => import("@/components/PrintPreview"), {
-  ssr: false, loading: () => <div className="stage" style={{ aspectRatio: "4/3" }} />,
+  ssr: false, loading: () => <Stage><Spinner size="lg" /></Stage>,
 });
 
 const BED_MM = 256;
+/** Empty build plate shown while the 3D preview loads. */
+const Stage = ({ children }: { children: React.ReactNode }) => (
+  <section className="stage" style={{ aspectRatio: "4/3" }}><Center height="100%">{children}</Center></section>
+);
+const Swatch = ({ c }: { c: string }) => (
+  <span aria-hidden style={{ width: 12, height: 12, borderRadius: 99, background: PETG_HEX[c], border: "1px solid var(--color-border)", display: "inline-block" }} />
+);
 const DEFAULTS = ["Green", "White", "Red", "Yellow"]; // what's loaded in the AMS most days
 const aud = (n: number) => `$${n.toFixed(2)}`;
 const hours = (s: number) => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
@@ -80,73 +103,71 @@ export default function DesignStudio({ generationId, title, revision }: { genera
   }
 
   return (
-    <div className="studio">
-      <div>
-        {loadErr && <div className="alert warn">{loadErr}</div>}
-        {!design && !loadErr && <div className="stage" style={{ aspectRatio: "4/3", display: "grid", placeItems: "center" }}><span className="muted small"><span className="spin" /> Loading your design…</span></div>}
+    <Grid columns={{ minWidth: 340, repeat: "fit" }} gap={6} align="start">
+      <VStack gap={3}>
+        {loadErr && <Banner status="warning" title={loadErr} />}
+        {!design && !loadErr && <Stage><Spinner size="lg" label="Loading your design…" /></Stage>}
         {parts.length > 0 && <PrintPreview parts={parts} colours={hex} transparent={clear} printSeconds={est?.seconds} />}
         {design && !parts.length && design.printable && (
-          <div className="alert ok small">This file can&apos;t be shown in 3D here, but it&apos;s ready to print. Download it to look at it in your own slicer, or send it straight to print.</div>
+          <Banner status="success" title="This file can't be shown in 3D here, but it's ready to print." description="Download it to look at it in your own slicer, or send it straight to print." />
         )}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 12 }}>
-          <span className="muted small">
+        <HStack gap={3} hAlign="between" vAlign="center" wrap="wrap">
+          <Text type="supporting" color="secondary">
             {design?.stats ? <>{design.stats.size.map((s) => s.toFixed(0)).join(" × ")} mm · {(design.stats.volume / 1000).toFixed(1)} cm³{design.laidOut ? ` · ${parts.length} parts laid out the way we'll print them` : ""}</> : "Drag to turn the model."}
-          </span>
-          <a className="btn ghost sm" href={`/api/generations/${generationId}/download`}>Download the files</a>
-        </div>
-      </div>
+          </Text>
+          <DownloadButton href={`/api/generations/${generationId}/download`} label="Download the files" variant="secondary" />
+        </HStack>
+      </VStack>
 
-      <div className="card">
-        <h3 style={{ marginBottom: 4 }}>Choose your print</h3>
-        <p className="muted small" style={{ marginTop: 0 }}>PETG on our Bambu Lab printer. Pick colours and watch them change on the model.</p>
+      <Card padding={6} elevation="low">
+        <VStack gap={4}>
+          <VStack gap={1}>
+            <Heading level={2}>Choose your print</Heading>
+            <Text type="supporting" color="secondary">PETG on our Bambu Lab printer. Pick colours and watch them change on the model.</Text>
+          </VStack>
 
-        {pickers.map((name, i) => (
-          <div key={i}>
-            <label htmlFor={`c-${i}`}><span className="swatch" style={{ background: PETG_HEX[partColours[i] ?? "Green"] }} />{name}</label>
-            <select id={`c-${i}`} value={partColours[i] ?? "Green"}
-              onChange={(e) => { const v = e.target.value; setPartColours((cur) => pickers.map((_, k) => (k === i ? v : cur[k] ?? "Green"))); }}>
-              {PETG_COLOURS.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </div>
-        ))}
-        {parts.length > 1 && <p className="muted small" style={{ margin: "8px 0 0" }}>Up to {MAX_COLOURS} colours. Each extra colour adds {aud(PRINT_PRICING.extraColourFee)} for filament swaps.</p>}
-        {tooMany && <div className="alert err small">Pick {MAX_COLOURS} colours or fewer. Our printer holds {MAX_COLOURS} spools at once.</div>}
+          {pickers.map((name, i) => (
+            <HStack key={i} gap={2} vAlign="end">
+              <Swatch c={partColours[i] ?? "Green"} />
+              <Selector label={name} options={[...PETG_COLOURS]} value={partColours[i] ?? "Green"} width="100%"
+                onChange={(v) => { if (v) setPartColours((cur) => pickers.map((_, k) => (k === i ? v : cur[k] ?? "Green"))); }} />
+            </HStack>
+          ))}
+          {parts.length > 1 && <Text type="supporting" color="secondary">Up to {MAX_COLOURS} colours. Each extra colour adds {aud(PRINT_PRICING.extraColourFee)} for filament swaps.</Text>}
+          {tooMany && <Banner status="error" title={`Pick ${MAX_COLOURS} colours or fewer. Our printer holds ${MAX_COLOURS} spools at once.`} />}
 
-        <label htmlFor="qty">How many</label>
-        <input id="qty" type="number" min={1} max={MAX_QUANTITY} value={quantity}
-          onChange={(e) => setQuantity(Math.min(MAX_QUANTITY, Math.max(1, Math.trunc(+e.target.value) || 1)))} />
-        <label htmlFor="notes">Notes <span className="muted small">(optional)</span></label>
-        <textarea id="notes" rows={2} maxLength={600} value={notes} onChange={(e) => setNotes(e.target.value)}
-          placeholder="e.g. make it 20% bigger, needs to be strong, it's a gift" />
-        {tooBig && <div className="alert warn small">This is bigger than our {BED_MM} mm build plate. We&apos;ll split it or scale it down and check with you first.</div>}
+          <NumberInput label="How many" min={1} max={MAX_QUANTITY} value={quantity}
+            onChange={(n) => setQuantity(Math.min(MAX_QUANTITY, Math.max(1, Math.trunc(n) || 1)))} />
+          <TextArea label="Notes" isOptional rows={2} maxLength={600} value={notes} onChange={(v) => setNotes(v)}
+            placeholder="e.g. make it 20% bigger, needs to be strong, it's a gift" />
+          {tooBig && <Banner status="warning" title={`This is bigger than our ${BED_MM} mm build plate. We'll split it or scale it down and check with you first.`} />}
 
-        <div style={{ borderTop: "1px solid var(--line)", marginTop: 18, paddingTop: 16 }}>
+          <Divider />
           {quote ? (
-            <>
-              <div className="price">about {aud(quote.total)} <small>estimate</small></div>
-              <div className="lines" style={{ margin: "10px 0" }}>
-                <div><span>Filament</span><span>{quantity} × ~{Math.round(quote.grams_each)} g PETG</span></div>
-                <div><span>Print time</span><span>~{hours(est!.seconds)} each</span></div>
-                <div><span>Colours</span><span>{distinct.join(", ")}</span></div>
-                <div><span>Postage</span><span>{aud(PRINT_PRICING.postage)}</span></div>
-              </div>
-              <p className="muted small" style={{ margin: 0 }}>Your exact quote comes from slicing, and you only pay after you see it.</p>
-            </>
-          ) : design && <p className="muted small" style={{ margin: 0 }}>We&apos;ll price this once it&apos;s sliced, usually within the hour. You only pay after you see the quote.</p>}
-        </div>
+            <VStack gap={2}>
+              <HStack gap={2} vAlign="end"><Text type="display-3">about {aud(quote.total)}</Text><Text color="secondary">estimate</Text></HStack>
+              <List density="compact" edge="flush">
+                <Item layout="inline" label="Filament" endContent={<Text type="supporting">{quantity} × ~{Math.round(quote.grams_each)} g PETG</Text>} />
+                <Item layout="inline" label="Print time" endContent={<Text type="supporting">~{hours(est!.seconds)} each</Text>} />
+                <Item layout="inline" label="Colours" endContent={<Text type="supporting">{distinct.join(", ")}</Text>} />
+                <Item layout="inline" label="Postage" endContent={<Text type="supporting">{aud(PRINT_PRICING.postage)}</Text>} />
+              </List>
+              <Text type="supporting" color="secondary">Your exact quote comes from slicing, and you only pay after you see it.</Text>
+            </VStack>
+          ) : design && <Text type="supporting" color="secondary">We&apos;ll price this once it&apos;s sliced, usually within the hour. You only pay after you see the quote.</Text>}
 
-        {err && <div className="alert err small">{err}</div>}
-        {fileMb > MAX_PRINT_FILE_MB && <div className="alert warn small">This design is too big to send from here. Reply to our designer&apos;s note and we&apos;ll set it up for you.</div>}
-        {sent ? (
-          <div className="alert ok">Sent to print! We&apos;re slicing it now for your exact quote. <Link href="/print">Track it on Your prints →</Link></div>
-        ) : (
-          <button className="btn" style={{ width: "100%", marginTop: 16 }} onClick={sendToPrint}
-            disabled={!design?.printable || busy || tooMany || fileMb > MAX_PRINT_FILE_MB}>
-            {busy ? <><span className="spin" /> Sending…</> : "Send to print"}
-          </button>
-        )}
-        <p className="muted small" style={{ margin: "10px 0 0" }}>Printing starts at {aud(PRINT_PRICING.minimumOrder)}, plus {aud(PRINT_PRICING.postage)} flat postage anywhere in Australia.</p>
-      </div>
-    </div>
+          {err && <Banner status="error" title={err} />}
+          {fileMb > MAX_PRINT_FILE_MB && <Banner status="warning" title="This design is too big to send from here. Reply to our designer's note and we'll set it up for you." />}
+          {sent ? (
+            <Banner status="success" title="Sent to print! We're slicing it now for your exact quote."
+              endContent={<Button href="/print" label="Track it on Your prints" size="sm" variant="primary" />} />
+          ) : (
+            <Button label={busy ? "Sending…" : "Send to print"} variant="primary" size="lg" width="100%" isLoading={busy} onClick={sendToPrint}
+              isDisabled={!design?.printable || tooMany || fileMb > MAX_PRINT_FILE_MB} />
+          )}
+          <Text type="supporting" color="secondary">Printing starts at {aud(PRINT_PRICING.minimumOrder)}, plus {aud(PRINT_PRICING.postage)} flat postage anywhere in Australia.</Text>
+        </VStack>
+      </Card>
+    </Grid>
   );
 }

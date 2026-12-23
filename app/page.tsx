@@ -1,7 +1,17 @@
-import Link from "next/link";
-import ToolGrid from "@/components/ToolGrid";
 import { adminClient } from "@/lib/supabase-server";
 import { FREE_CHANGES_PER_DAY } from "@/lib/env";
+import { VStack } from "@astryxdesign/core/VStack";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { Button } from "@astryxdesign/core/Button";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Card } from "@astryxdesign/core/Card";
+import { Link } from "@astryxdesign/core/Link";
+import Page from "@/components/Page";
+import ToolGrid from "@/components/ToolGrid";
+import ModelCard from "@/components/ModelCard";
 
 export const dynamic = "force-dynamic";
 
@@ -39,54 +49,74 @@ export default async function Home() {
   models.forEach((m) => days.set(m.made_on, [...(days.get(m.made_on) ?? []), m]));
 
   return (
-    <div className="wrap">
-      <section className="hero" style={{ padding: "60px 0 30px" }}>
-        <h1>Fresh <em>3D models</em>, designed every day.</h1>
-        <p>Everything our designers made recently. Like something? Grab the print file. Have your own idea? Describe it, watch your design print on screen, then send it to our printer.</p>
-        <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-          <Link href="/make" className="btn">Make something now</Link>
-          <Link href="/ideas" className="btn ghost">Ask our designer</Link>
-          <Link href="/store" className="btn ghost">Browse print files</Link>
-        </div>
-        <p className="muted small" style={{ marginTop: 14 }}>{FREE_CHANGES_PER_DAY} free designs or changes every day · unlimited for $5 AUD/month</p>
-      </section>
+    <Page gap={10}>
+      <Card variant="muted" padding={8}>
+        <VStack gap={6} hAlign="center">
+          <Badge variant="success" label="New models every day" />
+          <VStack gap={3} hAlign="center">
+            <Heading level={1} type="display-2" justify="center" textWrap="balance">
+              Fresh <span className="fm-accent">3D models</span>, designed every day.
+            </Heading>
+            <Text type="large" color="secondary" justify="center" textWrap="balance">
+              Everything our designers made recently. Like something? Grab the print file. Have your own idea? Describe it, watch your design print on screen, then send it to our printer.
+            </Text>
+          </VStack>
+          <HStack gap={3} wrap="wrap" hAlign="center">
+            <Button href="/make" label="Make something now" variant="primary" size="lg" />
+            <Button href="/ideas" label="Ask our designer" variant="secondary" size="lg" />
+            <Button href="/store" label="Browse print files" variant="ghost" size="lg" />
+          </HStack>
+          <Text type="supporting" color="secondary" justify="center">
+            {FREE_CHANGES_PER_DAY} free designs or changes every day · unlimited for $5 AUD/month
+          </Text>
+        </VStack>
+      </Card>
 
-      <section className="section" style={{ paddingTop: 10 }}>
-        <h2>Ready in seconds</h2>
-        <p className="muted" style={{ marginTop: -14 }}>Type your details, see it in 3D straight away, then save it or send it to our printer.</p>
+      <VStack gap={4}>
+        <VStack gap={1}>
+          <Heading level={2}>Ready in seconds</Heading>
+          <Text color="secondary">Type your details, see it in 3D straight away, then save it or send it to our printer.</Text>
+        </VStack>
         <ToolGrid />
-      </section>
+      </VStack>
 
-      <section className="section" style={{ paddingTop: 10 }}>
-        <h2>Want something one of a kind?</h2>
-        <div className="grid steps">
+      <VStack gap={4}>
+        <Heading level={2}>Want something one of a kind?</Heading>
+        <Grid columns={{ minWidth: 220, repeat: "fit" }} gap={4}>
           {HOW.map(([t, d], i) => (
-            <div className="card" key={t}><div className="num">{String(i + 1).padStart(2, "0")}</div><h3>{t}</h3><p className="muted small" style={{ margin: 0 }}>{d}</p></div>
+            <Card key={t} padding={5}>
+              <VStack gap={2}>
+                <Badge label={String(i + 1).padStart(2, "0")} variant="success" />
+                <Text as="h3" type="large" weight="semibold">{t}</Text>
+                <Text type="supporting" color="secondary">{d}</Text>
+              </VStack>
+            </Card>
           ))}
-        </div>
-      </section>
+        </Grid>
+      </VStack>
 
       {!models.length && (
-        <section className="section"><div className="card" style={{ textAlign: "center" }}>
-          <p className="muted">Today&apos;s models are on their way. Check back soon, or <Link href="/ideas">describe your own idea</Link>.</p>
-        </div></section>
+        <Card variant="muted" padding={6}>
+          <Text color="secondary" justify="center" display="block">
+            Today&apos;s models are on their way. Check back soon, or <Link href="/ideas">describe your own idea</Link>.
+          </Text>
+        </Card>
       )}
 
       {[...days.entries()].map(([day, list]) => (
-        <section className="section" key={day} style={{ paddingTop: 20, paddingBottom: 20 }}>
-          <h2 style={{ fontSize: 22 }}>{dayLabel(day)} <span className="muted small" style={{ fontWeight: 500 }}>· {list.length} model{list.length === 1 ? "" : "s"}</span></h2>
-          <div className="grid">
+        <VStack gap={4} key={day}>
+          <HStack gap={2} vAlign="center" wrap="wrap">
+            <Heading level={2}>{dayLabel(day)}</Heading>
+            <Badge label={`${list.length} model${list.length === 1 ? "" : "s"}`} />
+          </HStack>
+          <Grid columns={{ minWidth: 250, repeat: "fill" }} gap={4}>
             {list.map((m) => (
-              <div className="card product" key={m.id}>
-                <img src={img(m.preview_path)} alt={m.title} loading="lazy" />
-                <h3>{m.title}</h3>
-                {m.description && <p className="muted small">{m.description}</p>}
-                {m.product_id && <Link className="btn sm" href="/store">Get the print file</Link>}
-              </div>
+              <ModelCard key={m.id} title={m.title} description={m.description} image={img(m.preview_path)}
+                footer={m.product_id ? <Button href="/store" label="Get the print file" variant="primary" size="sm" /> : null} />
             ))}
-          </div>
-        </section>
+          </Grid>
+        </VStack>
       ))}
-    </div>
+    </Page>
   );
 }

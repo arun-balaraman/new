@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
 import ToolGrid from "@/components/ToolGrid";
+import Page from "@/components/Page";
+import { VStack } from "@astryxdesign/core/VStack";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
 import IdeaMatch from "./IdeaMatch";
 
 export const metadata: Metadata = {
@@ -9,12 +13,13 @@ export const metadata: Metadata = {
 
 export default function MakePage() {
   return (
-    <div className="wrap" style={{ padding: "40px 20px" }}>
-      <h1 style={{ margin: 0 }}>Make it now</h1>
-      <p className="muted" style={{ margin: "6px 0 24px" }}>Type your details and see your design in 3D straight away. No waiting. Save it when you like it, then print it yourself or send it to our printer.</p>
+    <Page>
+      <VStack gap={2}>
+        <Heading level={1}>Make it now</Heading>
+        <Text type="large" color="secondary">Type your details and see your design in 3D straight away. No waiting. Save it when you like it, then print it yourself or send it to our printer.</Text>
+      </VStack>
       <IdeaMatch />
-      <div style={{ height: 24 }} />
       <ToolGrid />
-    </div>
+    </Page>
   );
 }

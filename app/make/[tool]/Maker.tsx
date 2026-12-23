@@ -1,12 +1,22 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { postJson } from "@/lib/fetchjson";
 import { DesignError, Engine } from "@/lib/instant/engine";
 import { toolHref } from "@/lib/instant/match";
 import { buildDesign, sizeOf, toolById, type MeshPart, type Params } from "@/lib/instant/tools";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Card } from "@astryxdesign/core/Card";
+import { VStack } from "@astryxdesign/core/VStack";
+import { Text } from "@astryxdesign/core/Text";
+import { Button } from "@astryxdesign/core/Button";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Slider } from "@astryxdesign/core/Slider";
+import { Switch } from "@astryxdesign/core/Switch";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Divider } from "@astryxdesign/core/Divider";
 import { estimateFromMesh, PETG_HEX, quotePrint } from "@/lib/print-pricing";
 
 const InstantPreview = dynamic(() => import("@/components/InstantPreview"), { ssr: false });
@@ -70,49 +80,49 @@ export default function Maker({ toolId, initial, signedIn }: { toolId: string; i
   }
 
   return (
-    <div className="studio">
-      <div>
-        <div className="stage" style={{ opacity: problem && parts.length ? 0.45 : 1 }}>
+    <Grid columns={{ minWidth: 340, repeat: "fit" }} gap={6} align="start">
+      <VStack gap={2}>
+        <section className="stage" style={{ opacity: problem && parts.length ? 0.45 : 1 }}>
           <InstantPreview parts={parts} colours={COLOURS} stand={tool.stand} label={`3D view of your ${tool.name.toLowerCase()}. Drag to turn it.`} />
-          {!parts.length && !problem && <div className="stage-tag"><i />Loading 3D</div>}
-        </div>
-        <p className="muted small" style={{ marginBottom: 0 }}>{size ? <>{size.map((s) => s.toFixed(0)).join(" × ")} mm on the plate{tool.stand ? ", printed on its side" : ""} · </> : null}Drag to turn it. You pick the colours after you save.</p>
-      </div>
-      <div className="card">
-        {tool.fields.map((f) => {
-          const id = `f-${f.key}`, v = params[f.key];
-          return (
-            <div key={f.key}>
-              {f.type === "toggle" ? (
-                <label htmlFor={id} className="check"><input id={id} type="checkbox" checked={v as boolean} onChange={(e) => set(f.key, e.target.checked)} />{f.label}</label>
-              ) : (
-                <label htmlFor={id} style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-                  <span>{f.label}</span>{f.type === "range" && <output htmlFor={id} className="muted">{v}{f.unit === "°" ? "°" : f.unit ? ` ${f.unit}` : ""}</output>}
-                </label>
-              )}
-              {f.type === "text" && <input id={id} value={v as string} maxLength={f.maxLength} autoComplete="off" onChange={(e) => set(f.key, e.target.value)} />}
-              {f.type === "range" && <input id={id} type="range" min={f.min} max={f.max} step={f.step} value={v as number} onChange={(e) => set(f.key, Number(e.target.value))} />}
-              {f.type === "select" && <select id={id} value={v as string} onChange={(e) => set(f.key, e.target.value)}>{f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>}
-              {f.hint && <div className="muted small">{f.hint}</div>}
-            </div>
-          );
-        })}
-        <div aria-live="polite">
-          {problem && <div className="alert warn small">{problem}</div>}
-          {err && <div className="alert err small">{err.msg} {err.upgrade && <Link href="/pricing">Go unlimited →</Link>}</div>}
-        </div>
-        <div style={{ borderTop: "1px solid var(--line)", marginTop: 18, paddingTop: 16 }}>
+          {!parts.length && !problem && <span className="stage-tag"><i />Loading 3D</span>}
+        </section>
+        <Text type="supporting" color="secondary">{size ? <>{size.map((s) => s.toFixed(0)).join(" × ")} mm on the plate{tool.stand ? ", printed on its side" : ""} · </> : null}Drag to turn it. You pick the colours after you save.</Text>
+      </VStack>
+      <Card padding={6} elevation="low">
+        <VStack gap={4}>
+          {tool.fields.map((f) => {
+            const v = params[f.key];
+            if (f.type === "toggle") return <Switch key={f.key} label={f.label} description={f.hint} value={v as boolean} onChange={(c) => set(f.key, c)} />;
+            if (f.type === "text") return <TextInput key={f.key} label={f.label} description={f.hint} value={v as string} autoComplete="off" onChange={(t) => set(f.key, t.slice(0, f.maxLength))} />;
+            if (f.type === "select") return (
+              <Selector key={f.key} label={f.label} options={f.options} value={v as string} width="100%" onChange={(o) => { if (o) set(f.key, o); }} />
+            );
+            const unit = f.unit === "°" ? "°" : f.unit ? ` ${f.unit}` : "";
+            return (
+              <VStack key={f.key} gap={1}>
+                <Slider label={f.label} min={f.min} max={f.max} step={f.step} value={v as number} valueDisplay="text"
+                  formatValue={(n) => `${n}${unit}`} onChange={(n: number) => set(f.key, n)} />
+                {f.hint && <Text type="supporting" color="secondary">{f.hint}</Text>}
+              </VStack>
+            );
+          })}
+          <VStack gap={2} aria-live="polite">
+            {problem && <Banner status="warning" title={problem} />}
+            {err && <Banner status="error" title={err.msg} endContent={err.upgrade ? <Button href="/pricing" label="Go unlimited" size="sm" variant="primary" /> : undefined} />}
+          </VStack>
+          <Divider />
           {signedIn ? (
-            <button className="btn" style={{ width: "100%" }} onClick={save} disabled={saving || !!problem || !parts.length}>{saving ? <><span className="spin" /> Saving…</> : "Save and choose colours"}</button>
+            <Button label={saving ? "Saving…" : "Save and choose colours"} variant="primary" size="lg" width="100%" isLoading={saving} onClick={save}
+              isDisabled={!!problem || !parts.length} />
           ) : (
-            <Link className="btn" style={{ width: "100%" }} href={`/login?next=${encodeURIComponent(toolHref(tool, params))}`}>Sign in to save it</Link>
+            <Button href={`/login?next=${encodeURIComponent(toolHref(tool, params))}`} label="Sign in to save it" variant="primary" size="lg" width="100%" />
           )}
-          <p className="muted small" style={{ margin: "10px 0 0" }}>
+          <Text type="supporting" color="secondary">
             Saving gives you the print files (3MF and STL) and counts as one of your designs for the day.
             {quote && <> Want us to print it? About ${quote.total.toFixed(2)} posted, in one colour.</>}
-          </p>
-        </div>
-      </div>
-    </div>
+          </Text>
+        </VStack>
+      </Card>
+    </Grid>
   );
 }

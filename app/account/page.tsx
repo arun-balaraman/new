@@ -1,7 +1,18 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import PayButton from "@/components/PayButton";
+import DownloadButton from "@/components/DownloadButton";
+import Page from "@/components/Page";
 import { getUser, getProfile, isSubscribed, userClient } from "@/lib/supabase-server";
+import { VStack } from "@astryxdesign/core/VStack";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { Card } from "@astryxdesign/core/Card";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Link } from "@astryxdesign/core/Link";
+import { List } from "@astryxdesign/core/List";
+import { Item } from "@astryxdesign/core/Item";
 
 export const dynamic = "force-dynamic";
 
@@ -14,28 +25,41 @@ export default async function Account() {
     .select("product_id,created_at,products(title)").order("created_at", { ascending: false });
 
   return (
-    <div className="wrap" style={{ padding: "40px 20px", maxWidth: 760 }}>
-      <h1>Your account</h1>
-      <div className="card">
-        <p><strong>{user.email}</strong></p>
-        <p>Plan: {sub ? <span className="badge ok">Unlimited · renews {profile?.current_period_end ? new Date(profile.current_period_end).toLocaleDateString("en-AU") : ""}</span> : <span className="badge">Free</span>}
-          {profile?.subscription_status === "past_due" && <span className="badge bad" style={{ marginLeft: 8 }}>Payment failed</span>}</p>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          {sub || profile?.stripe_customer_id ? <PayButton className="btn ghost" endpoint="/api/billing-portal" label="Manage billing" /> : null}
-          {!sub && <Link className="btn" href="/pricing">Upgrade</Link>}
-          <form action="/auth/signout" method="post"><button className="btn ghost">Sign out</button></form>
-        </div>
-      </div>
-      <h2 style={{ marginTop: 36 }}>Purchased files</h2>
-      <div className="card">
-        {!purchases?.length && <p className="muted">No purchases yet. <Link href="/store">Visit the store</Link>.</p>}
-        {purchases?.map((p) => (
-          <div className="row" key={p.product_id}>
-            <span>{(p.products as unknown as { title: string } | null)?.title ?? "File"}</span>
-            <a className="btn sm" href={`/api/store/${p.product_id}/download`}>Download</a>
-          </div>
-        ))}
-      </div>
-    </div>
+    <Page width={760}>
+      <Heading level={1}>Your account</Heading>
+      <Card padding={6}>
+        <VStack gap={4}>
+          <VStack gap={2}>
+            <Text weight="semibold">{user.email}</Text>
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              <Text color="secondary">Plan</Text>
+              {sub
+                ? <Badge variant="success" label={`Unlimited · renews ${profile?.current_period_end ? new Date(profile.current_period_end).toLocaleDateString("en-AU") : ""}`} />
+                : <Badge label="Free" />}
+              {profile?.subscription_status === "past_due" && <Badge variant="error" label="Payment failed" />}
+            </HStack>
+          </VStack>
+          <HStack gap={3} wrap="wrap" vAlign="start">
+            {sub || profile?.stripe_customer_id ? <PayButton variant="secondary" endpoint="/api/billing-portal" label="Manage billing" /> : null}
+            {!sub && <Button href="/pricing" label="Upgrade" variant="primary" />}
+            <form action="/auth/signout" method="post"><Button type="submit" label="Sign out" variant="ghost" /></form>
+          </HStack>
+        </VStack>
+      </Card>
+      <VStack gap={3}>
+        <Heading level={2}>Purchased files</Heading>
+        <Card padding={purchases?.length ? 2 : 6}>
+          {!purchases?.length
+            ? <Text color="secondary">No purchases yet. <Link href="/store">Visit the store</Link>.</Text>
+            : <List hasDividers>
+                {purchases.map((p) => (
+                  <Item key={p.product_id} label={(p.products as unknown as { title: string } | null)?.title ?? "File"}
+                    description={new Date(p.created_at).toLocaleDateString("en-AU")}
+                    endContent={<DownloadButton href={`/api/store/${p.product_id}/download`} />} />
+                ))}
+              </List>}
+        </Card>
+      </VStack>
+    </Page>
   );
 }

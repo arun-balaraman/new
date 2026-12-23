@@ -1,8 +1,22 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { postJson } from "@/lib/fetchjson";
 import { matchIdea, toolHref } from "@/lib/instant/match";
+import { VStack } from "@astryxdesign/core/VStack";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { Card } from "@astryxdesign/core/Card";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Spinner } from "@astryxdesign/core/Spinner";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
+import { List } from "@astryxdesign/core/List";
+import { Item } from "@astryxdesign/core/Item";
+import DownloadButton from "@/components/DownloadButton";
 
 type Rev = { id: string; revision: number | null; prompt: string | null; status: string; created_at: string };
 export type DesignRequest = {
@@ -17,14 +31,14 @@ const pollStatus = busyStatus;
 
 function Status({ g, requestId }: { g: Rev; requestId: string }) {
   if (g.status === "succeeded") return (
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      <Link className="btn sm" href={`/ideas/${requestId}?v=${g.revision}`}>View and print</Link>
-      <a className="btn ghost sm" href={`/api/generations/${g.id}/download`}>Download</a>
-    </div>
+    <HStack gap={2} wrap="wrap">
+      <Button href={`/ideas/${requestId}?v=${g.revision}`} label="View and print" variant="primary" size="sm" />
+      <DownloadButton href={`/api/generations/${g.id}/download`} variant="secondary" />
+    </HStack>
   );
-  if (g.status === "failed") return <span className="badge bad">Failed · not counted</span>;
-  if (g.status === "pending") return <span className="badge">Being designed</span>;
-  return <span className="badge"><span className="spin" style={{ width: 10, height: 10 }} /> Designing</span>;
+  if (g.status === "failed") return <Badge variant="error" label="Failed · not counted" />;
+  if (g.status === "pending") return <Badge variant="info" label="Being designed" />;
+  return <Badge icon={<Spinner size="sm" shade="inherit" />} label="Designing" />;
 }
 
 const two = (n: number) => String(n).padStart(2, "0");
@@ -42,18 +56,20 @@ function Countdown({ since, etaMinutes, working }: { since: string; etaMinutes: 
   const left = start + total - now, late = left <= 0;
   const pct = Math.min(100, Math.max(0, ((now - start) / total) * 100));
   return (
-    <div className="timer" role="status">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <strong>{late ? "Almost there" : working ? "Our designer is on it" : "Your design is on its way"}</strong>
-        <span className="clock" aria-live="off">{late ? "any minute" : clock(left)}</span>
-      </div>
-      <div className="meter" style={{ margin: 0 }}><i style={{ width: `${late ? 100 : pct}%`, opacity: late ? 0.5 : 1 }} /></div>
-      <span className="muted small">
-        {late
-          ? "This one is taking a little longer than usual. Keep this page open: it updates by itself, and your design stays saved here."
-          : `Usually ready within ${etaMinutes} minutes. When the timer finishes you can watch it print in 3D, pick colours and send it to our printer.`}
-      </span>
-    </div>
+    <Card variant="muted" padding={4}>
+      <VStack gap={2} role="status">
+        <HStack gap={3} hAlign="between" vAlign="center" wrap="wrap">
+          <Text weight="semibold">{late ? "Almost there" : working ? "Our designer is on it" : "Your design is on its way"}</Text>
+          <Text type="display-3" color="accent" hasTabularNumbers aria-live="off">{late ? "any minute" : clock(left)}</Text>
+        </HStack>
+        <ProgressBar label="Time until your design is ready" isLabelHidden value={late ? 100 : pct} isIndeterminate={late} />
+        <Text type="supporting" color="secondary">
+          {late
+            ? "This one is taking a little longer than usual. Keep this page open: it updates by itself, and your design stays saved here."
+            : `Usually ready within ${etaMinutes} minutes. When the timer finishes you can watch it print in 3D, pick colours and send it to our printer.`}
+        </Text>
+      </VStack>
+    </Card>
   );
 }
 
@@ -102,70 +118,74 @@ export default function Ideas({ initial, outOfFree, etaMinutes, draft = "" }: { 
   }
 
   return (
-    <div style={{ display: "grid", gap: 24, marginTop: 24 }}>
-      <div className="card">
-        <label htmlFor="idea"><h3>What should we design?</h3></label>
-        <textarea id="idea" rows={4} maxLength={600} value={idea} onChange={(e) => setIdea(e.target.value)}
-          placeholder="A wall hook shaped like a sleeping cat, flat back, two screw holes" />
-        <p className="muted small">Mention the style (low-poly, realistic, cartoon), rough size, and anything that helps printing, like a flat base. Each idea is saved here so you can come back and change it. A timer shows when your design will be ready. Then you can watch it print in 3D, pick colours and send it to our printer.</p>
-        {instant && <div className="alert ok small">Don&apos;t want to wait? <Link href={toolHref(instant.tool, instant.params)}><strong>Make this {instant.tool.name.toLowerCase()} now →</strong></Link>{instant.exact ? "" : " For the special shape you described, our designer is the better choice."}</div>}
-        {err && <div className="alert warn small">{err.msg} {err.upgrade && <Link href="/pricing">Go unlimited for $5 AUD/month →</Link>}</div>}
-        <button className="btn" style={{ width: "100%", marginTop: 14 }} disabled={busy !== null || idea.trim().length < 3}
-          onClick={async () => { if (await send(idea.trim())) setIdea(""); }}>
-          {busy === "new" ? <><span className="spin" /> Starting…</> : "Design it"}
-        </button>
-      </div>
+    <VStack gap={5}>
+      <Card padding={6} elevation="low">
+        <VStack gap={4}>
+          <TextArea label="What should we design?" rows={4} maxLength={600} value={idea} onChange={(v) => setIdea(v)}
+            placeholder="A wall hook shaped like a sleeping cat, flat back, two screw holes"
+            description="Mention the style (low-poly, realistic, cartoon), rough size, and anything that helps printing, like a flat base." />
+          <Text type="supporting" color="secondary">Each idea is saved here so you can come back and change it. A timer shows when your design will be ready. Then you can watch it print in 3D, pick colours and send it to our printer.</Text>
+          {instant && <Banner status="info" title="Don't want to wait?"
+            description={instant.exact ? undefined : "For the special shape you described, our designer is the better choice."}
+            endContent={<Button href={toolHref(instant.tool, instant.params)} label={`Make this ${instant.tool.name.toLowerCase()} now`} size="sm" variant="primary" />} />}
+          {err && <Banner status="warning" title={err.msg} endContent={err.upgrade ? <Button href="/pricing" label="Go unlimited" size="sm" variant="primary" /> : undefined} />}
+          <Button label={busy === "new" ? "Starting…" : "Design it"} variant="primary" size="lg" width="100%" isLoading={busy === "new"}
+            isDisabled={(busy !== null && busy !== "new") || idea.trim().length < 3}
+            onClick={async () => { if (await send(idea.trim())) setIdea(""); }} />
+        </VStack>
+      </Card>
 
-      {!reqs.length && <p className="muted">Your ideas will appear here.</p>}
+      {!reqs.length && <Text color="secondary" justify="center" display="block">Your ideas will appear here.</Text>}
       {reqs.map((r) => {
         const latest = r.generations[0];
         const older = r.generations.slice(1);
         return (
-          <div className="card" key={r.id}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "start" }}>
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <h3 style={{ overflowWrap: "anywhere" }}>{r.title}</h3>
-                <div className="muted small">Version {r.revision_count} · updated {new Date(r.updated_at).toLocaleString("en-AU")} · <span className="badge">{DESIGNER_LABEL[r.designer_status] ?? r.designer_status}</span></div>
-              </div>
-              {latest && <Status g={latest} requestId={r.id} />}
-            </div>
-            {latest && busyStatus(latest.status) && <Countdown since={latest.created_at} etaMinutes={etaMinutes} working={r.designer_status === "in_progress"} />}
-            {r.designer_note && <div className="alert ok small">Note from our designer: {r.designer_note}</div>}
+          <Card padding={5} key={r.id}>
+            <VStack gap={4}>
+              <HStack gap={3} hAlign="between" vAlign="start" wrap="wrap">
+                <VStack gap={2} style={{ minWidth: 0, flex: 1 }}>
+                  <Heading level={3} wordBreak="break-word">{r.title}</Heading>
+                  <HStack gap={2} vAlign="center" wrap="wrap">
+                    <Badge variant={r.designer_status === "done" ? "success" : "neutral"} label={DESIGNER_LABEL[r.designer_status] ?? r.designer_status} />
+                    <Text type="supporting" color="secondary">Version {r.revision_count} · updated {new Date(r.updated_at).toLocaleString("en-AU")}</Text>
+                  </HStack>
+                </VStack>
+                {latest && <Status g={latest} requestId={r.id} />}
+              </HStack>
+              {latest && busyStatus(latest.status) && <Countdown since={latest.created_at} etaMinutes={etaMinutes} working={r.designer_status === "in_progress"} />}
+              {r.designer_note && <Banner status="success" title={`Note from our designer: ${r.designer_note}`} />}
 
-            {editing?.id === r.id ? (
-              <div style={{ marginTop: 14 }}>
-                <label htmlFor={`e-${r.id}`} className="small">Edit the description. Your new version is designed from this text.</label>
-                <textarea id={`e-${r.id}`} rows={4} maxLength={600} value={editing.text} onChange={(e) => setEditing({ id: r.id, text: e.target.value })} />
-                <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
-                  <button className="btn sm" disabled={busy !== null || editing.text.trim().length < 3}
-                    onClick={async () => { if (await send(editing.text.trim(), r.id)) setEditing(null); }}>
-                    {busy === r.id ? <><span className="spin" /> Starting…</> : "Make this change"}
-                  </button>
-                  <button className="btn ghost sm" onClick={() => setEditing(null)}>Cancel</button>
-                </div>
-              </div>
-            ) : (
-              <button className="btn ghost sm" style={{ marginTop: 14 }} disabled={busy !== null || (latest && busyStatus(latest.status))}
-                onClick={() => setEditing({ id: r.id, text: r.latest_prompt })}>Change this design</button>
-            )}
+              {editing?.id === r.id ? (
+                <VStack gap={3}>
+                  <TextArea label="Edit the description" description="Your new version is designed from this text." rows={4} maxLength={600}
+                    value={editing.text} onChange={(v) => setEditing({ id: r.id, text: v })} />
+                  <HStack gap={2}>
+                    <Button label="Make this change" variant="primary" size="sm" isLoading={busy === r.id}
+                      isDisabled={(busy !== null && busy !== r.id) || editing.text.trim().length < 3}
+                      onClick={async () => { if (await send(editing.text.trim(), r.id)) setEditing(null); }} />
+                    <Button label="Cancel" variant="ghost" size="sm" onClick={() => setEditing(null)} />
+                  </HStack>
+                </VStack>
+              ) : (
+                <HStack gap={2}>
+                  <Button label="Change this design" size="sm" isDisabled={busy !== null || (!!latest && busyStatus(latest.status))}
+                    onClick={() => setEditing({ id: r.id, text: r.latest_prompt })} />
+                </HStack>
+              )}
 
-            {older.length > 0 && (
-              <details style={{ marginTop: 12 }}>
-                <summary className="muted small" style={{ cursor: "pointer" }}>Earlier versions ({older.length})</summary>
-                {older.map((g) => (
-                  <div className="row" key={g.id}>
-                    <div style={{ minWidth: 0 }}>
-                      <div className="small" style={{ overflowWrap: "anywhere" }}>v{g.revision}: {g.prompt}</div>
-                      <div className="muted small">{new Date(g.created_at).toLocaleString("en-AU")}</div>
-                    </div>
-                    <Status g={g} requestId={r.id} />
-                  </div>
-                ))}
-              </details>
-            )}
-          </div>
+              {older.length > 0 && (
+                <Collapsible defaultIsOpen={false} trigger={<Text type="supporting" color="secondary">Earlier versions ({older.length})</Text>}>
+                  <List hasDividers edge="flush">
+                    {older.map((g) => (
+                      <Item key={g.id} label={`v${g.revision}: ${g.prompt}`} description={new Date(g.created_at).toLocaleString("en-AU")} endContent={<Status g={g} requestId={r.id} />} />
+                    ))}
+                  </List>
+                </Collapsible>
+              )}
+            </VStack>
+          </Card>
         );
       })}
-    </div>
+    </VStack>
   );
 }

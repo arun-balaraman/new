@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getUser } from "@/lib/supabase-server";
 import { cleanParams, toolById } from "@/lib/instant/tools";
+import Page from "@/components/Page";
+import { VStack } from "@astryxdesign/core/VStack";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { Button } from "@astryxdesign/core/Button";
 import Maker from "./Maker";
 
 export const dynamic = "force-dynamic";
@@ -17,12 +22,15 @@ export default async function ToolPage({ params, searchParams }: { params: Promi
   if (!tool) notFound();
   const user = await getUser().catch(() => null);
   return (
-    <div className="wrap" style={{ padding: "40px 20px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "end", gap: 12, flexWrap: "wrap", marginBottom: 20 }}>
-        <div><h1 style={{ margin: 0 }}>{tool.name}</h1><p className="muted" style={{ margin: "6px 0 0" }}>{tool.blurb}</p></div>
-        <Link href="/make" className="btn ghost sm">← All tools</Link>
-      </div>
+    <Page gap={6}>
+      <HStack gap={3} hAlign="between" vAlign="end" wrap="wrap">
+        <VStack gap={1}>
+          <Heading level={1}>{tool.name}</Heading>
+          <Text color="secondary">{tool.blurb}</Text>
+        </VStack>
+        <Button href="/make" label="← All tools" variant="ghost" size="sm" />
+      </HStack>
       <Maker toolId={tool.id} initial={cleanParams(tool, await searchParams)} signedIn={!!user} />
-    </div>
+    </Page>
   );
 }
