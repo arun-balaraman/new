@@ -100,6 +100,15 @@ node scripts/designer/upload-design.mjs <request-id> design.zip "Note to the cus
 ```
 The upload goes straight to private storage, and the customer's newest version gets a Download button. To go back to instant AI models, set `DESIGN_ENGINE=meshy` and `MESHY_API_KEY`.
 
+### Instant tools (`/make`)
+Eight designs customers make themselves with no waiting: name sign, keyring, storage box, wall hook, phone stand, plant pot, coaster and shelf bracket. The customer's own browser builds the 3D model as they type, so there is no AI, no queue, no designer computer and no cost per design. When they save, the server builds the same design again from the settings and puts a zip (3MF, STL and print settings) in their account, ready for the colour picker and the printer. A save counts as one of the day's designs. No database change or new environment variable is needed.
+
+- `lib/instant/tools.ts` holds the tools. To add one, write its fields and `build()`, add it to `TOOLS`, and add a 640 x 480 picture at `public/instant/previews/<id>.jpg`.
+- `lib/instant/match.ts` points a typed idea to a tool. Ideas that no tool fits still go to the designer queue.
+- `npm run test:instant` builds every tool across its settings and checks that each result is a solid, printable model that fits the plate.
+
+These files are meshes, so there is no STEP file in the zip. The fonts are under the SIL Open Font License, and the geometry engine is [Manifold](https://github.com/elalish/manifold) (Apache-2.0).
+
 ### 3D Print as a Service (3DPAS, `/print`)
 Customers upload their own STL, 3MF or OBJ, pick up to 4 PETG colours, and get a quote from real slicing results.
 

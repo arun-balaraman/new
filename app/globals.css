@@ -41,7 +41,9 @@ label{display:block;font-weight:600;margin:14px 0 6px}
 .meter{height:8px;background:#0b0f15;border-radius:99px;overflow:hidden;margin:8px 0}.meter i{display:block;height:100%;background:var(--mint)}
 footer{border-top:1px solid var(--line);padding:30px 0;color:var(--muted);font-size:14px;margin-top:60px}
 .spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:s .8s linear infinite;display:inline-block}@keyframes s{to{transform:rotate(360deg)}}
-@media(max-width:640px){header.nav .wrap{gap:12px}.hide-sm{display:none}}
+.only-sm{display:none}
+@media(max-width:640px){header.nav .wrap{gap:9px}header.nav .link{font-size:14px}header.nav .btn{white-space:nowrap;padding-left:10px;padding-right:10px}header.nav .spacer{min-width:0}.hide-sm{display:none}.only-sm{display:inline}}
+@media(max-width:370px){.hide-xs{display:none}}
 /* 3D print preview: a build plate on a grid, with a live readout like a printer screen. */
 .stage{position:relative;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background-color:#0b0f15;background-image:linear-gradient(rgba(154,167,184,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(154,167,184,.06) 1px,transparent 1px);background-size:32px 32px}
 .stage canvas{display:block;width:100%;aspect-ratio:4/3;max-height:70vh;touch-action:none;cursor:grab}.stage canvas:active{cursor:grabbing}
@@ -56,3 +58,9 @@ footer{border-top:1px solid var(--line);padding:30px 0;color:var(--muted);font-s
 .studio{display:grid;grid-template-columns:1.25fr 1fr;gap:24px;align-items:start}@media(max-width:900px){.studio{grid-template-columns:1fr}}
 .lines{display:grid;gap:4px;font:400 13px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}.lines div{display:flex;justify-content:space-between;gap:12px}.lines span:last-child{color:var(--text)}
 @media (prefers-reduced-motion: reduce){.stage-tag i,.spin{animation:none}}
+/* Instant design tools */
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--mint);height:28px}
+input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--mint)}
+label.check{display:flex;align-items:center;gap:10px;cursor:pointer}
+.tool img{height:auto;aspect-ratio:4/3;object-fit:cover}
+.tool{color:var(--text);transition:.15s}.tool:hover{border-color:var(--mint);text-decoration:none}
