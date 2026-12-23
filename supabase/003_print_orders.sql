@@ -37,6 +37,12 @@ alter table public.print_orders enable row level security;
 drop policy if exists "read own print orders" on public.print_orders;
 create policy "read own print orders" on public.print_orders for select to authenticated using (user_id = auth.uid());
 -- No insert/update policies: only the server (service role) writes, so prices can't be edited by customers.
+-- Explicit grants: newer Supabase projects don't expose new tables to the API automatically.
+grant select on public.print_orders to authenticated;
+grant all on public.print_orders to service_role;
 
 insert into storage.buckets (id, name, public) values ('print-uploads', 'print-uploads', false) on conflict (id) do nothing;
 -- No storage policies: uploads use one-time signed URLs from the server, and only the slicer reads them.
+
+-- Make the API see the new table straight away.
+notify pgrst, 'reload schema';

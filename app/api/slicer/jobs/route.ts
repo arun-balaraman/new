@@ -17,7 +17,7 @@ export async function GET(req: Request) {
   const { data, error } = await db.from("print_orders")
     .select("id,file_path,file_name,file_bytes,colours,quantity,notes,status,created_at")
     .eq("status", status).order("created_at", { ascending: true }).limit(20);
-  if (error) return jsonError("Could not load orders", 500);
+  if (error) { console.error("slicer jobs", error.code, error.message); return jsonError(`Could not load orders (${error.code ?? "db"})`, 500); }
 
   const jobs = await Promise.all((data ?? []).map(async ({ file_path, ...o }) => {
     const { data: s } = await db.storage.from("print-uploads").createSignedUrl(file_path, 3600);
