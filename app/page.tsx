@@ -10,6 +10,7 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { Card } from "@astryxdesign/core/Card";
 import { Link } from "@astryxdesign/core/Link";
 import Page from "@/components/Page";
+import ToolGrid from "@/components/ToolGrid";
 import ModelCard from "@/components/ModelCard";
 
 export const dynamic = "force-dynamic";
@@ -61,8 +62,9 @@ export default async function Home() {
             </Text>
           </VStack>
           <HStack gap={3} wrap="wrap" hAlign="center">
-            <Button href="/ideas" label="Turn your idea into a design" variant="primary" size="lg" />
-            <Button href="/store" label="Browse print files" variant="secondary" size="lg" />
+            <Button href="/make" label="Make something now" variant="primary" size="lg" />
+            <Button href="/ideas" label="Ask our designer" variant="secondary" size="lg" />
+            <Button href="/store" label="Browse print files" variant="ghost" size="lg" />
           </HStack>
           <Text type="supporting" color="secondary" justify="center">
             {FREE_CHANGES_PER_DAY} free designs or changes every day · unlimited for $5 AUD/month
@@ -71,7 +73,15 @@ export default async function Home() {
       </Card>
 
       <VStack gap={4}>
-        <Heading level={2}>How it works</Heading>
+        <VStack gap={1}>
+          <Heading level={2}>Ready in seconds</Heading>
+          <Text color="secondary">Type your details, see it in 3D straight away, then save it or send it to our printer.</Text>
+        </VStack>
+        <ToolGrid />
+      </VStack>
+
+      <VStack gap={4}>
+        <Heading level={2}>Want something one of a kind?</Heading>
         <Grid columns={{ minWidth: 220, repeat: "fit" }} gap={4}>
           {HOW.map(([t, d], i) => (
             <Card key={t} padding={5}>

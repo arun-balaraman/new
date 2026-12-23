@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { postJson } from "@/lib/fetchjson";
+import { matchIdea, toolHref } from "@/lib/instant/match";
 import { VStack } from "@astryxdesign/core/VStack";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -72,9 +73,10 @@ function Countdown({ since, etaMinutes, working }: { since: string; etaMinutes: 
   );
 }
 
-export default function Ideas({ initial, outOfFree, etaMinutes }: { initial: DesignRequest[]; outOfFree: boolean; etaMinutes: number }) {
+export default function Ideas({ initial, outOfFree, etaMinutes, draft = "" }: { initial: DesignRequest[]; outOfFree: boolean; etaMinutes: number; draft?: string }) {
   const [reqs, setReqs] = useState(initial);
-  const [idea, setIdea] = useState("");
+  const [idea, setIdea] = useState(draft);
+  const instant = useMemo(() => (idea.trim().length > 2 ? matchIdea(idea) : null), [idea]);
   const [busy, setBusy] = useState<string | null>(null); // "new" or a request id
   const [err, setErr] = useState<Err>(outOfFree ? { msg: "You've used today's free changes. They reset at midnight.", upgrade: true } : null);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
@@ -123,6 +125,9 @@ export default function Ideas({ initial, outOfFree, etaMinutes }: { initial: Des
             placeholder="A wall hook shaped like a sleeping cat, flat back, two screw holes"
             description="Mention the style (low-poly, realistic, cartoon), rough size, and anything that helps printing, like a flat base." />
           <Text type="supporting" color="secondary">Each idea is saved here so you can come back and change it. A timer shows when your design will be ready. Then you can watch it print in 3D, pick colours and send it to our printer.</Text>
+          {instant && <Banner status="info" title="Don't want to wait?"
+            description={instant.exact ? undefined : "For the special shape you described, our designer is the better choice."}
+            endContent={<Button href={toolHref(instant.tool, instant.params)} label={`Make this ${instant.tool.name.toLowerCase()} now`} size="sm" variant="primary" />} />}
           {err && <Banner status="warning" title={err.msg} endContent={err.upgrade ? <Button href="/pricing" label="Go unlimited" size="sm" variant="primary" /> : undefined} />}
           <Button label={busy === "new" ? "Starting…" : "Design it"} variant="primary" size="lg" width="100%" isLoading={busy === "new"}
             isDisabled={(busy !== null && busy !== "new") || idea.trim().length < 3}

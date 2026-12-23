@@ -9,6 +9,7 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { Card } from "@astryxdesign/core/Card";
 import { Button } from "@astryxdesign/core/Button";
+import { Link } from "@astryxdesign/core/Link";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import Ideas, { type DesignRequest } from "./Ideas";
 
@@ -16,7 +17,9 @@ export const dynamic = "force-dynamic";
 
 const EXAMPLES = ["A wall hook shaped like a sleeping cat, with two screw holes", "A desk organiser with 3 pen slots and a phone stand", "A name tag keyring that says MAYA"];
 
-export default async function IdeasPage() {
+export default async function IdeasPage({ searchParams }: { searchParams: Promise<{ idea?: string }> }) {
+  const { idea } = await searchParams;
+  const draft = typeof idea === "string" ? idea.slice(0, 600) : "";
   const user = await getUser();
   if (!user) {
     return (
@@ -29,7 +32,9 @@ export default async function IdeasPage() {
           <VStack gap={4}>
             <Text weight="semibold">Ideas people send us</Text>
             <VStack gap={2}>{EXAMPLES.map((e) => <Text key={e} color="secondary">“{e}”</Text>)}</VStack>
-            <Button href="/login?next=/ideas" label={`Sign in to start (${FREE_CHANGES_PER_DAY} free a day)`} variant="primary" size="lg" width="100%" />
+            {draft && <Text>Your idea: “{draft}”</Text>}
+            <Button href={`/login?next=${encodeURIComponent(draft ? `/ideas?idea=${encodeURIComponent(draft)}` : "/ideas")}`} label={`Sign in to start (${FREE_CHANGES_PER_DAY} free a day)`} variant="primary" size="lg" width="100%" />
+            <Text type="supporting" color="secondary">In a hurry? <Link href="/make">Name signs, boxes, hooks and more are ready in seconds</Link>.</Text>
           </VStack>
         </Card>
       </Page>
@@ -56,7 +61,7 @@ export default async function IdeasPage() {
       </HStack>
       {!quota.sub && <ProgressBar label="Free changes used today" isLabelHidden value={Math.min(quota.used, quota.limit)} max={quota.limit} />}
       {error && <Notice tone="warning">Ideas aren&apos;t switched on yet. The site owner needs to run the latest database update.</Notice>}
-      <Ideas initial={requests} outOfFree={!quota.sub && quota.left === 0} etaMinutes={DESIGN_ETA_MINUTES} />
+      <Ideas initial={requests} outOfFree={!quota.sub && quota.left === 0} etaMinutes={DESIGN_ETA_MINUTES} draft={draft} />
     </Page>
   );
 }

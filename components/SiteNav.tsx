@@ -9,6 +9,7 @@ export default function SiteNav({ signedIn, isAdmin, showPhoto }: Props) {
   const path = usePathname();
   const on = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   const items: [string, string][] = [
+    ["/make", "Make it now"],
     ["/ideas", "Your ideas"],
     ["/print", "Your prints"],
     ...(showPhoto ? [["/create", "Photo to 3D"] as [string, string]] : []),
